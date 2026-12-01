@@ -312,8 +312,8 @@ export function ApiSandbox({ domain }: { domain: string }) {
   const [templateDetail, setTemplateDetail] = useState<RegisteredTemplate | null>(null);
   const [stripsLoading, setStripsLoading] = useState(false);
   const [stripsError, setStripsError] = useState("");
-  const [setupDocumentType, setSetupDocumentType] = useState<SetupDocumentType>("invoice");
-  const [setupRangeType, setSetupRangeType] = useState("0");
+  const [setupDocumentType, setSetupDocumentType] = useState<SetupDocumentType | "">("");
+  const [setupRangeType, setSetupRangeType] = useState("");
   const [selectedStripKey, setSelectedStripKey] = useState("");
   const [invoiceSetupComplete, setInvoiceSetupComplete] = useState(false);
   const serialVisible = showSerial || !!invoice.serial.trim();
@@ -321,6 +321,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
   const [invoiceListFilter, setInvoiceListFilter] = useState<"all" | "errors" | "valid">("all");
   const invoiceMode = invoiceModes[selectedInvoice] ?? "single";
   const selectedStrip = invoiceStrips.find((strip) => `${strip.pattern}|${strip.serial}|${strip.registerID ?? ""}` === selectedStripKey);
+  const invoiceFormVisible = template !== "invoice" || (invoiceSetupComplete && !!selectedStrip && !!setupDocumentType && !!setupRangeType);
   const registeredTemplate = registeredTemplates.find((item) => String(item.InvPattern ?? "").toUpperCase() === String(selectedStrip?.pattern ?? "").toUpperCase());
   const filteredStrips = useMemo(() => invoiceStrips
     .filter((strip) => stripDocumentType(strip) === setupDocumentType && String(strip.specialInvoice ?? 0) === setupRangeType)
@@ -470,6 +471,10 @@ export function ApiSandbox({ domain }: { domain: string }) {
     return grouped;
   }, [formIssues]);
   function clearForm() {
+    setInvoiceSetupComplete(false);
+    setSetupDocumentType("");
+    setSetupRangeType("");
+    setSelectedStripKey("");
     setShowSerial(false);
     setInvoiceListFilter("all");
     setExplanation(null);
@@ -584,6 +589,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
   }
 
   async function sendRequest() {
+    if (!invoiceFormVisible) return;
     setError("");
     setResult(null);
     if (template === "invoice") {
@@ -1083,7 +1089,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
                     </p>
                   </div>
                 </div>
-                <div className="editor-actions">
+                {invoiceFormVisible && <div className="editor-actions">
                   {isInvoice && (
                     <button
                       className="subtle-button"
@@ -1100,7 +1106,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
                   >
                     <Trash2 size={14} /> Xóa hết
                   </button>
-                </div>
+                </div>}
               </div>
 
               <fieldset className="invoice-form-fields" disabled={loading}>
@@ -1121,13 +1127,17 @@ export function ApiSandbox({ domain }: { domain: string }) {
                       error={stripsError}
                       mode={invoiceMode}
                       complete={invoiceSetupComplete}
-                      onDocumentTypeChange={(next) => { setSetupDocumentType(next); setSelectedStripKey(""); setInvoiceSetupComplete(false); }}
+                      onDocumentTypeChange={(next) => { setSetupDocumentType(next); setSetupRangeType(""); setSelectedStripKey(""); setInvoiceSetupComplete(false); }}
                       onRangeTypeChange={(next) => { setSetupRangeType(next); setSelectedStripKey(""); setInvoiceSetupComplete(false); }}
                       onStripChange={(next) => { setSelectedStripKey(next); setInvoiceSetupComplete(false); }}
-                      onModeChange={(next) => setInvoiceMode(next)}
-                      onContinue={() => setInvoiceSetupComplete(true)}
+                      onModeChange={(next) => { setInvoiceMode(next); setInvoiceSetupComplete(false); }}
+                      onContinue={() => {
+                        if (!selectedStrip || !setupDocumentType || !setupRangeType) return;
+                        setInvoiceSetupComplete(true);
+                        requestAnimationFrame(() => document.getElementById("invoice-editor")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+                      }}
                     />
-                    <div hidden={!invoiceSetupComplete}>
+                    {invoiceFormVisible && <div>
                     <section className="invoice-batch-config" aria-label="Dải hóa đơn dùng chung">
                       <div className="invoice-parameters-heading"><h3>Tham số request</h3>
                       <label className="import-inline-check"><input type="checkbox" checked={serialVisible} aria-expanded={serialVisible} aria-controls="invoice-field-serial" onChange={(event) => { setShowSerial(event.target.checked); if (!event.target.checked) setInvoice({ ...invoice, serial: "" }); }} /><span>Điền Serial</span></label></div>
@@ -1159,7 +1169,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
                     </section>
                     <CompanySimulationSettings simulation={companySimulation} onSimulationChange={setCompanySimulation} />
                     <h3 className="invoice-current-heading" id="invoice-editor">Đang nhập hóa đơn {selectedInvoice + 1} / {invoices.length}</h3>
-                  </div></>}
+                  </div>}</>}
 {template !== "invoice" && formIssues.length > 0 && <details className="invoice-form-issues" open><summary>{formIssues.length} trường cần kiểm tra trước khi gửi</summary><ul>{formIssues.map((issue, index) => <li key={index}><button type="button" onClick={() => {
   const field = document.getElementById(`invoice-field-${encodeURIComponent(issue.field)}`);
   let section = field?.closest("details");
@@ -1167,7 +1177,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
   field?.scrollIntoView({ behavior: "smooth", block: "center" });
   field?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, .styled-select-trigger, .date-picker-trigger')?.focus({ preventScroll: true });
 }}><code>{issue.field}</code>: {issue.message}</button></li>)}</ul></details>}
-{template === "invoice" ? <ImportInvoiceForm key={selectedInvoice} value={invoice} onChange={setInvoice} issues={formIssues} explanation={explanation?.invoiceIndex === selectedInvoice ? explanation : null} onCloseExplanation={() => { setExplanation(null); setFocusedXml(null); }} mode={invoiceMode} onModeChange={setInvoiceMode} /> : <><section
+{template === "invoice" ? invoiceFormVisible && <ImportInvoiceForm key={selectedInvoice} value={invoice} onChange={setInvoice} issues={formIssues} explanation={explanation?.invoiceIndex === selectedInvoice ? explanation : null} onCloseExplanation={() => { setExplanation(null); setFocusedXml(null); }} mode={invoiceMode} /> : <><section
                     className="tax-mode-section"
                     aria-label="Thiết lập mẫu thuế"
                     style={{ marginTop: 14 }}
@@ -1703,6 +1713,14 @@ export function ApiSandbox({ domain }: { domain: string }) {
 
             {/* RIGHT — Config + Body + Response */}
             <div className="right-column">
+              {!invoiceFormVisible ? <section className="invoice-setup-preview" aria-label="Chờ thiết lập hóa đơn">
+                <span className="invoice-setup-preview-icon"><FileSearch size={30} aria-hidden="true" /></span>
+                <span className="eyebrow">THIẾT LẬP → NHẬP LIỆU → XEM TRƯỚC</span>
+                <h3>Bắt đầu từ đúng dải hóa đơn</h3>
+                <p>Hoàn tất lựa chọn bên trái, sau đó bấm tiếp tục để mở biểu mẫu nhập hóa đơn.</p>
+                <div><span><Check size={15} /> Thông tin khách hàng</span><span><Check size={15} /> Hàng hóa và thuế suất</span><span><Check size={15} /> Xem trước và gửi API</span></div>
+              </section> : <>
+
 
               {/* Config card — collapsible */}
               {showConfig ? (
@@ -2030,6 +2048,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
                   </span>
                 </div>
               </section>
+              </>}
             </div>
           </div>
 
@@ -2042,7 +2061,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
           </footer>
         </div>
       </section>
-      {template === "invoice" && workspaceView === "request" && <InvoiceIssuesPopup selectedIndex={selectedInvoice} groups={invoices.map((row, index) => ({ index, customer: row.customer || row.buyer, issues: batchIssues[index] }))} onSelectIssue={focusInvoiceIssue} />}
+      {template === "invoice" && invoiceFormVisible && workspaceView === "request" && <InvoiceIssuesPopup selectedIndex={selectedInvoice} groups={invoices.map((row, index) => ({ index, customer: row.customer || row.buyer, issues: batchIssues[index] }))} onSelectIssue={focusInvoiceIssue} />}
     </main>
   );
 }
@@ -2051,7 +2070,7 @@ function InvoiceSetupWizard({
   documentType, rangeType, strips, selectedStripKey, selectedStrip, registeredTemplate, templateDetail, loading, error, mode, complete,
   onDocumentTypeChange, onRangeTypeChange, onStripChange, onModeChange, onContinue,
 }: {
-  documentType: SetupDocumentType;
+  documentType: SetupDocumentType | "";
   rangeType: string;
   strips: InvoiceStrip[];
   selectedStripKey: string;
@@ -2076,18 +2095,18 @@ function InvoiceSetupWizard({
     { value: "3", label: "Dải vận chuyển trên nền tảng TMĐT" },
   ];
   return <section className="invoice-setup-wizard" aria-label="Chọn dải hóa đơn trước khi nhập">
-    <div className="invoice-setup-heading"><div><span className="eyebrow">Thiết lập trước khi nhập</span><h3>Chọn đúng dải hóa đơn</h3><p>Pattern có mã năm, ví dụ <code>1C26TTT</code> là dải năm 2026. Dải đang dùng được ưu tiên lên đầu.</p></div></div>
+    <div className="invoice-setup-heading"><span className="invoice-setup-heading-icon"><Settings size={21} aria-hidden="true" /></span><div><span className="eyebrow">Bước 01 · Thiết lập trước khi nhập</span><h3>Thiết lập hóa đơn của bạn</h3><p>Chọn dải phát hành và kiểu mẫu thuế để bắt đầu nhập liệu.</p></div><span className="invoice-setup-badge">{complete ? <><Check size={13} /> Đã thiết lập</> : "Bắt đầu tại đây"}</span></div>
     <div className="invoice-setup-grid">
-      <label className="field"><span>1. Chọn hóa đơn</span><StyledSelect value={documentType} onChange={(value) => onDocumentTypeChange(value as SetupDocumentType)} options={[{ value: "invoice", label: "Hóa đơn điện tử" }, { value: "receipt", label: "Biên lai / chứng từ TNCN" }]} /></label>
-      <label className="field"><span>2. Loại hóa đơn</span><StyledSelect value={rangeType} onChange={onRangeTypeChange} options={rangeOptions} /></label>
-      <label className="field invoice-setup-strip"><span>3. Chọn dải hóa đơn</span><StyledSelect searchable searchPlaceholder="Tìm theo pattern hoặc serial" value={selectedStripKey} disabled={loading || !strips.length} onChange={onStripChange} options={strips.map((strip) => ({ value: keyOf(strip), label: `${strip.pattern}${strip.serial ? ` · ${strip.serial}` : ""} · ${stripYear(strip.pattern) || "Không rõ năm"}`, keywords: `${strip.pattern} ${strip.serial}`, status: stripIsInUse(strip) ? "Đang sử dụng · ưu tiên" : strip.status === 3 ? "Hết/ngừng sử dụng" : `Trạng thái ${strip.status}`, tone: stripIsInUse(strip) ? "success" as const : undefined }))} /></label>
+      <label className="field"><span><b className="invoice-setup-step">1</b> Hóa đơn</span><StyledSelect value={documentType} placeholder="Chọn hóa đơn" onChange={(value) => onDocumentTypeChange(value as SetupDocumentType)} options={[{ value: "invoice", label: "Hóa đơn điện tử" }, { value: "receipt", label: "Biên lai / chứng từ TNCN" }]} /></label>
+      <label className="field"><span><b className="invoice-setup-step">2</b> Loại hóa đơn</span><StyledSelect value={rangeType} placeholder="Chọn loại hóa đơn" disabled={!documentType} onChange={onRangeTypeChange} options={rangeOptions} /></label>
+      <label className="field invoice-setup-strip"><span><b className="invoice-setup-step">3</b> Dải hóa đơn</span><StyledSelect searchable placeholder={loading ? "Đang tải dải hóa đơn…" : "Chọn dải hóa đơn"} searchPlaceholder="Tìm theo pattern hoặc serial" value={selectedStripKey} disabled={!documentType || !rangeType || loading || !strips.length} onChange={onStripChange} options={strips.map((strip) => ({ value: keyOf(strip), label: `${strip.pattern}${strip.serial ? ` · ${strip.serial}` : ""} · ${stripYear(strip.pattern) || "Không rõ năm"}`, keywords: `${strip.pattern} ${strip.serial}`, status: stripIsInUse(strip) ? "Đang sử dụng · ưu tiên" : strip.status === 3 ? "Hết/ngừng sử dụng" : `Trạng thái ${strip.status}`, tone: stripIsInUse(strip) ? "success" as const : undefined }))} /><small>Dải đang sử dụng được ưu tiên lên đầu.</small></label>
     </div>
     {loading && <p className="invoice-setup-status">Đang tải danh sách dải hóa đơn…</p>}
     {error && <p className="invoice-setup-status is-error" role="alert">{error}</p>}
-    {!loading && !error && !strips.length && <p className="invoice-setup-status">Chưa có dải phù hợp với lựa chọn này.</p>}
+    {documentType && rangeType && !loading && !error && !strips.length && <p className="invoice-setup-status">Chưa có dải phù hợp với lựa chọn này.</p>}
     {selectedStrip && <div className="invoice-setup-selected"><strong>{selectedStrip.pattern}{selectedStrip.serial ? ` · ${selectedStrip.serial}` : ""}</strong><span>Năm {stripYear(selectedStrip.pattern) || "chưa xác định"} · Số {selectedStrip.fromNo}–{selectedStrip.toNo || "chưa giới hạn"} · {stripIsInUse(selectedStrip) ? "đang dùng" : "chưa dùng"}</span>{(registeredTemplate?.NameInvoice || registeredTemplate?.Name || registeredTemplate?.TemplateName || templateDetail?.InvoiceName || templateDetail?.TempName) && <small>{registeredTemplate?.NameInvoice || registeredTemplate?.Name || templateDetail?.InvoiceName} · {registeredTemplate?.TemplateName || templateDetail?.TempName}</small>}</div>}
-    {selectedStrip && <div className="invoice-setup-tax"><div><strong>4. Chọn mẫu hóa đơn</strong><span>{mode === "single" ? "Một thuế suất chung cho toàn bộ hóa đơn" : "Nhiều thuế suất theo từng dòng hàng"}</span></div><div className="tax-mode-tabs"><button type="button" className={mode === "single" ? "active" : ""} aria-pressed={mode === "single"} onClick={() => onModeChange("single")}>1 thuế</button><button type="button" className={mode === "multi" ? "active" : ""} aria-pressed={mode === "multi"} onClick={() => onModeChange("multi")}>Nhiều thuế</button></div></div>}
-    <button type="button" className="send-button invoice-setup-continue" disabled={!selectedStrip || loading} onClick={onContinue}>{complete ? "Tiếp tục nhập hóa đơn" : "Tiếp tục: mở form nhập mới"}</button>
+    <div className="invoice-setup-tax"><div className="invoice-setup-tax-heading"><strong><b className="invoice-setup-step">4</b> Kiểu mẫu thuế</strong><span>Chọn cách áp dụng thuế cho hóa đơn.</span></div><div className="invoice-setup-tax-options" role="group" aria-label="Chọn kiểu mẫu thuế">{(["single", "multi"] as const).map((value) => <button key={value} type="button" className="invoice-setup-tax-option" aria-pressed={mode === value} onClick={() => onModeChange(value)}><span className="invoice-setup-radio">{mode === value && <span />}</span><span><strong>{value === "single" ? "Một thuế suất" : "Nhiều thuế suất"}</strong><small>{value === "single" ? "Dùng chung cho toàn bộ hóa đơn" : "Áp dụng riêng cho từng dòng hàng"}</small></span></button>)}</div></div>
+    <div className="invoice-setup-footer"><span>{selectedStrip ? "Đã sẵn sàng mở biểu mẫu nhập liệu." : "Chọn đủ thông tin để tiếp tục."}</span><button type="button" className="send-button invoice-setup-continue" disabled={!documentType || !rangeType || !selectedStrip || loading} onClick={onContinue}>{complete ? "Tiếp tục nhập hóa đơn" : "Tiếp tục: mở form nhập mới"}<ArrowUpRight size={16} aria-hidden="true" /></button></div>
   </section>;
 }
 

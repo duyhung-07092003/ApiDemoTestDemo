@@ -8,7 +8,7 @@ export type StyledSelectOption = { value: string | number; label: string; disabl
 
 const normalizeSearch = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
 
-export function StyledSelect({ value, options, onChange, disabled, className = "", searchable = false, searchPlaceholder = "Tìm kiếm..." }: {
+export function StyledSelect({ value, options, onChange, disabled, className = "", searchable = false, searchPlaceholder = "Tìm kiếm...", placeholder = "Chọn một mục" }: {
   value: string | number;
   options: StyledSelectOption[];
   onChange: (value: string) => void;
@@ -16,6 +16,7 @@ export function StyledSelect({ value, options, onChange, disabled, className = "
   className?: string;
   searchable?: boolean;
   searchPlaceholder?: string;
+  placeholder?: string;
 }) {
   const [search, setSearch] = useState("");
   const selected = options.find((option) => String(option.value) === String(value));
@@ -23,8 +24,8 @@ export function StyledSelect({ value, options, onChange, disabled, className = "
   const visibleOptions = needle ? options.filter((option) => normalizeSearch(`${option.label} ${option.keywords ?? ""}`).includes(needle)) : options;
   const optionContent = (option: StyledSelectOption) => <span className="styled-select-option-content"><span>{option.label}</span>{option.status && <span className={`styled-select-status ${option.tone ?? ""}`}>{option.status}</span>}</span>;
   return <Select.Root value={String(value)} onValueChange={(next) => { if (next !== null) onChange(next); }} onOpenChange={(open) => { if (!open) setSearch(""); }} disabled={disabled}>
-    <Select.Trigger className={`styled-select-trigger ${className}`} aria-label={selected?.label}>
-      <Select.Value>{selected ? optionContent(selected) : ""}</Select.Value><ChevronDown size={16} aria-hidden="true" />
+    <Select.Trigger className={`styled-select-trigger ${className}`} aria-label={selected?.label ?? placeholder}>
+      <Select.Value>{selected ? optionContent(selected) : <span className="styled-select-placeholder">{placeholder}</span>}</Select.Value><ChevronDown size={16} aria-hidden="true" />
     </Select.Trigger>
     <Select.Portal>
       <Select.Positioner className="styled-select-positioner" sideOffset={6} alignItemWithTrigger={false}>

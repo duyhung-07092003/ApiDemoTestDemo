@@ -18,17 +18,16 @@ type Issue = { field: string; message: string };
 type InvoiceTextKey = { [K in keyof InvoiceInput]: InvoiceInput[K] extends string ? K : never }[keyof InvoiceInput];
 const currencies = ["VND – đồng", "USD – đô la Mỹ", "EUR – Euro", "JPY – Yên", "GBP – bảng Anh", "SGD – đô la Sing", "MYR – đô la Malaysia", "HKD – đô la Hồng Kông", "KRW – Won", "AUD – đô la Úc", "NOK – đô la Na-uy"];
 
-export function ImportInvoiceForm({ value, onChange, issues, explanation, onCloseExplanation, mode, onModeChange }: {
+export function ImportInvoiceForm({ value, onChange, issues, explanation, onCloseExplanation, mode }: {
   value: InvoiceInput; onChange: (value: InvoiceInput) => void; issues: Issue[];
   explanation: XmlSelection | null; onCloseExplanation: () => void;
-  mode: "single" | "multi"; onModeChange: (mode: "single" | "multi") => void;
+  mode: "single" | "multi";
 }) {
   const [requiredOnly, setRequiredOnly] = useState(false);
   const [location, setLocation] = useState(false);
   const [extraBuyer, setExtraBuyer] = useState(false);
   const [wordError, setWordError] = useState("");
   const [wordsEdited, setWordsEdited] = useState(false);
-  const [modeNotice, setModeNotice] = useState("");
   const totals = calculateInvoice(value);
   const multiLineTotals = multiVatLineTotals(value);
   const multiTotalsMismatch = mode === "multi" && [
@@ -60,13 +59,6 @@ export function ImportInvoiceForm({ value, onChange, issues, explanation, onClos
     });
     if (mode === "multi") commitMultiProducts(products); else update("products", products);
   };
-  const switchMode = (next: "single" | "multi") => {
-    if (next === "single") {
-      const rates = new Set(value.products.map((product) => `${product.vat}:${product.vatRateOther}`));
-      setModeNotice(rates.size > 1 ? "Các dòng đang có nhiều thuế suất. Khi về 1 thuế, hệ thống lấy thuế suất dòng đầu làm mức chung; dòng Feature đặc biệt vẫn giữ thuế riêng." : "");
-    } else setModeNotice("");
-    onModeChange(next);
-  };
   function field(key: string, tag: string, label: string, required: boolean, help: string, control: ReactNode, _optional = false, index?: number) {
     const messages = issues.filter((issue) => issue.field === key);
     const selected = explanation?.tag === tag && explanation.scope === (index === undefined ? "invoice" : "product") && explanation.index === index;
@@ -82,11 +74,6 @@ export function ImportInvoiceForm({ value, onChange, issues, explanation, onClos
   const input = (key: InvoiceTextKey, maxLength?: number) => <input value={value[key]} maxLength={maxLength} onChange={(event) => update(key, event.target.value)} />;
   return <div className="import-content-form">
     {selectedExplanation && <aside className="import-formula" role="status"><button type="button" className="subtle-button" aria-label="Đóng giải thích" onClick={onCloseExplanation}>×</button><strong>{selectedExplanation.field} · {selectedExplanation.where}</strong><p className="import-formula-expression">{selectedExplanation.formula}</p><p>Đang nhập: <b>{format(selectedExplanation.actual)}</b>{selectedExplanation.expected !== undefined && <> · Đối chiếu: <b>{format(selectedExplanation.expected)}</b></>}</p>{selectedExplanation.matches !== undefined && <p className={selectedExplanation.matches ? "formula-matches" : "formula-differs"}>{selectedExplanation.matches ? "Khớp công thức gợi ý" : "Lệch so với công thức gợi ý · kiểm tra lại chứng từ"}</p>}<p>{selectedExplanation.note}</p></aside>}
-    <section className="import-tax-description tax-mode-section">
-      <div className="tax-mode-header"><div><strong>Kiểu mẫu thuế</strong><span>{mode === "single" ? "Một mức thuế dùng chung cho hóa đơn" : "VAT riêng theo từng dòng hàng"}</span></div><div className="tax-mode-tabs" role="group" aria-label="Chọn kiểu mẫu thuế"><button type="button" className={mode === "single" ? "active" : ""} aria-pressed={mode === "single"} onClick={() => switchMode("single")}>1 thuế</button><button type="button" className={mode === "multi" ? "active" : ""} aria-pressed={mode === "multi"} onClick={() => switchMode("multi")}>Nhiều thuế</button></div></div>
-      <p>{mode === "single" ? "Khai VATRate ở hóa đơn; các dòng sản phẩm kế thừa cùng thuế suất." : "Khai VATRate và VATAmount tại từng dòng sản phẩm; XML sẽ gửi thuế suất riêng trong từng Product."}</p>
-      {modeNotice && <p className="multi-vat-notice" role="status">{modeNotice}</p>}
-    </section>
     <div className="import-section-heading"><h3>Hóa đơn (<code>&lt;Invoice&gt;</code>)</h3></div>
     <label className="import-inline-check"><input type="checkbox" checked={requiredOnly} onChange={(event) => setRequiredOnly(event.target.checked)} />Chỉ hiện các trường bắt buộc (ẩn ô tùy chọn cho gọn)</label>
     <div className="form-grid import-invoice-grid">
