@@ -1,4 +1,8 @@
 .import-content-form { color: var(--ui-text); }
+.sandbox-shell[data-theme] .product-special-extra { color: var(--ui-text); background: var(--ui-surface); border-color: var(--ui-line); }
+.sandbox-shell[data-theme] .product-special-extra > strong { color: var(--ui-accent); }
+.sandbox-shell[data-theme] .special-extra-fields { background: var(--ui-input); border-color: var(--ui-accent-line); }
+.sandbox-shell[data-theme] .special-extra-fields .field > span { color: var(--ui-text); }
 .sandbox-shell[data-sidebar-open="false"] { grid-template-columns: minmax(0, 1fr); }
 .sandbox-shell .sidebar[hidden] { display: none; }
 .sandbox-shell .sidebar-toggle { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; }
