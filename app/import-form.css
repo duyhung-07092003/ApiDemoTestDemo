@@ -1,4 +1,7 @@
 .import-content-form { color: var(--ui-text); }
+.sandbox-shell[data-sidebar-open="false"] { grid-template-columns: minmax(0, 1fr); }
+.sandbox-shell .sidebar[hidden] { display: none; }
+.sandbox-shell .sidebar-toggle { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; }
 .invoice-batch-selector { display: grid; gap: 7px; min-width: 0; margin-top: 14px; }
 .invoice-setup-wizard { margin-bottom: 18px; padding: 24px; border: 1px solid var(--ui-accent-line); border-radius: 18px; background: var(--ui-surface); }
 .invoice-setup-heading { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 22px; border-bottom: 1px solid var(--ui-line); }

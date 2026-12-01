@@ -16,6 +16,8 @@ import {
   FileSearch,
   KeyRound,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Play,
   Plus,
   Settings,
@@ -276,6 +278,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
   );
   const [copied, setCopied] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [showConfig, setShowConfig] = useState(false);
   const [prettyPreview, setPrettyPreview] = useState(false);
   const [invoiceStrips, setInvoiceStrips] = useState<InvoiceStrip[]>([]);
@@ -843,8 +846,8 @@ export function ApiSandbox({ domain }: { domain: string }) {
   }
 
   return (
-    <main className="sandbox-shell" data-theme={theme}>
-      <aside className="sidebar">
+    <main className="sandbox-shell" data-theme={theme} data-sidebar-open={sidebarOpen}>
+      <aside id="sandbox-sidebar" className="sidebar" hidden={!sidebarOpen}>
         <a href="#workspace" className="brand">
           <span className="brand-mark">
             <WandSparkles size={17} />
@@ -896,6 +899,9 @@ export function ApiSandbox({ domain }: { domain: string }) {
       <section className="workspace" id="workspace">
         <header className="topbar">
           <div className="breadcrumbs">
+            <button type="button" className="icon-button sidebar-toggle" onClick={() => setSidebarOpen(open => !open)} aria-controls="sandbox-sidebar" aria-expanded={sidebarOpen} aria-label={sidebarOpen ? "Đóng menu bên trái" : "Mở menu bên trái"} title={sidebarOpen ? "Đóng menu bên trái" : "Mở menu bên trái"}>
+              {sidebarOpen ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
+            </button>
             <span>Workspace</span>
             <span className="crumb-slash">/</span>
             <strong>API Request</strong>
