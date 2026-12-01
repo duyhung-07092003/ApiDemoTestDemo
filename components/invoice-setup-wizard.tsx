@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowRight, Check, Eye, FileText } from "lucide-react";
-import { StyledSelect } from "./styled-select";
+import { StyledSelect, type StyledSelectBadge } from "./styled-select";
 import { InvoiceTemplatePreview } from "./invoice-template-preview";
 import { SPECIAL_INVOICE_TYPES, stripIsInUse, stripStatusLabel, stripKey, stripVatMode, templateVatMode, stripFormIssue, type InvoiceStrip, type RegisteredTemplate } from "@/lib/softdreams/invoice-strips";
 
@@ -48,10 +48,17 @@ export function InvoiceSetupWizard({ rangeType, strips, rangeCounts, registeredT
     <section className="invoice-onboarding-step">
       <span className="onboarding-step-number">3</span><div className="onboarding-step-body">
         <h3>Chọn dải hóa đơn <span>(mẫu số, ký hiệu hiện có của công ty <code>{tenant}</code>)</span></h3>
-        <div className="onboarding-strip-select"><FileText size={20} aria-hidden="true" /><StyledSelect searchable value={selectedStripKey} placeholder={loading ? "Đang tải dải hóa đơn…" : "Chọn dải hóa đơn…"} disabled={!rangeType || loading || !strips.length} searchPlaceholder="Tìm mẫu số, ký hiệu hoặc tên mẫu in…" onChange={onStripChange} options={strips.map((strip) => {
+        <div className="onboarding-strip-select"><FileText size={20} aria-hidden="true" /><StyledSelect searchable popupClassName="styled-select-popup-ranges" value={selectedStripKey} placeholder={loading ? "Đang tải dải hóa đơn…" : "Chọn dải hóa đơn…"} disabled={!rangeType || loading || !strips.length} searchPlaceholder="Tìm theo mẫu số, tên mẫu hoặc giao diện…" onChange={onStripChange} options={strips.map((strip) => {
           const template = templateFor(strip);
           const name = template?.TemplateName ?? template?.Name;
-          return { value: stripKey(strip), label: `${strip.pattern}${strip.serial?.trim() ? ` · ${strip.serial}` : ""}${name ? ` · ${name}` : ""}`, keywords: `${strip.pattern} ${strip.serial ?? ""} ${name ?? ""}`, status: stripStatusLabel(strip.status), tone: stripIsInUse(strip) ? "success" as const : strip.status === 3 ? "danger" as const : undefined };
+          const invoiceView = template?.InvoiceView;
+          const mode = templateVatMode(invoiceView) ?? stripVatMode(strip);
+          const badges: StyledSelectBadge[] = [];
+          if (mode) badges.push({ label: mode === "single" ? "1 thuế" : "Nhiều thuế", tone: "success" });
+          badges.push({ label: stripStatusLabel(strip.status), tone: strip.status === 3 ? "danger" : undefined });
+          if (strip.isCashRegisterInv === true) badges.push({ label: "Máy tính tiền" });
+          const pattern = `${strip.pattern}${strip.serial?.trim() ? ` · ${strip.serial}` : ""}`;
+          return { value: stripKey(strip), label: `${pattern}${name ? ` · ${name}` : ""}`, menuLabel: pattern, description: [name || "Chưa có tên mẫu", invoiceView ? `giao diện ${invoiceView}` : ""].filter(Boolean).join(" · "), badges, keywords: `${strip.pattern} ${strip.serial ?? ""} ${name ?? ""} ${invoiceView ?? ""}`, status: stripStatusLabel(strip.status), tone: stripIsInUse(strip) ? "success" as const : strip.status === 3 ? "danger" as const : undefined };
         })} /></div>
         <div className="onboarding-data-source"><p>Dữ liệu tải trực tiếp từ API khi mở trang ({loading ? "đang tải" : `${totalRanges} dải${showAllPatterns ? "" : " đang sử dụng"}`}).</p><label className="invoice-pattern-filter"><input type="checkbox" checked={showAllPatterns} onChange={(event) => onShowAllPatternsChange(event.target.checked)} /><span>Hiện toàn bộ Pattern</span></label></div>
         {error && <p className="onboarding-error" role="alert">{error}</p>}

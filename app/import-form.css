@@ -459,6 +459,24 @@ body, button, input, select, textarea, .styled-select-popup, .date-picker-popup 
 .styled-select-popup .styled-select-option-content > span:first-child { white-space: normal; line-height: 1.5; }
 .styled-select-item { min-height: 46px; padding-block: 11px; font-size: 15px; }
 .styled-select-status { font-size: 13px; }
+.styled-select-popup-ranges { width: var(--anchor-width); min-width: min(var(--anchor-width), calc(100vw - 24px)); max-width: calc(100vw - 24px); max-height: min(480px, var(--available-height, 480px)); }
+.styled-select-popup-ranges .styled-select-list { max-height: min(400px, calc(var(--available-height, 480px) - 64px)); }
+.styled-select-popup-ranges .styled-select-search input { height: 44px; font-size: 14px; }
+.styled-select-popup-ranges .styled-select-item { padding: 14px 12px; min-height: 70px; }
+.styled-select-popup-ranges .styled-select-item-text { flex: 1; min-width: 0; }
+.styled-select-rich-option { display: flex; width: 100%; min-width: 0; align-items: center; justify-content: space-between; gap: 18px; }
+.styled-select-rich-details { display: grid; flex: 1; min-width: 0; gap: 6px; }
+.styled-select-rich-details strong { color: #1e293b; font-size: 15px; font-weight: 650; }
+.styled-select-rich-details small { color: #64748b; font-size: 13px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
+.styled-select-rich-badges { display: flex; flex: 0 0 auto; max-width: 48%; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+.styled-select-rich-badge { padding: 3px 8px; border: 1px solid #e2e8f0; border-radius: 999px; color: #64748b; background: #fff; font-size: 12px; font-weight: 500; line-height: 1.4; white-space: nowrap; }
+.styled-select-rich-badge.success { color: #15803d; border-color: #86efac; background: #f0fdf4; }
+.styled-select-rich-badge.danger { color: #b91c1c; border-color: #fecaca; background: #fff1f2; }
+@media (max-width: 640px) {
+  .styled-select-rich-option { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .styled-select-rich-badges { max-width: 100%; justify-content: flex-start; }
+  .styled-select-rich-badge { padding-inline: 6px; font-size: 11px; }
+}
 .sandbox-shell .import-field-help { left: auto; right: 0; transform: translateY(5px); }
 .sandbox-shell .import-help-anchor:is(:hover, :focus, :focus-within) .import-field-help { transform: translateY(0); }
 .sandbox-shell .help-tip [role="tooltip"] { left: auto; right: 0; white-space: normal; overflow-wrap: anywhere; transform: translateY(4px); }
