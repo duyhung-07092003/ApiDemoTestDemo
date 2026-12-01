@@ -1040,11 +1040,47 @@ export function ApiSandbox({ domain }: { domain: string }) {
             </div>
           </section>
 
-          {/* Full-width input, followed by request preview and response. */}
-          <div className="builder-layout-v2 builder-input-full">
+          {/* Full-width setup above the input and request columns. */}
+          <div className="builder-layout-v2 builder-split">
+
+            {template === "invoice" && <fieldset className="invoice-setup-panel" disabled={loading}>
+                <InvoiceSetupWizard
+                  rangeType={setupRangeType}
+                  strips={filteredStrips}
+                  rangeCounts={rangeCounts}
+                  registeredTemplates={registeredTemplates}
+                  tenant={new URL(domain).hostname.replace(/\.softdreams\.vn$/, "")}
+                  templateLoading={templateLoading}
+                  showAllPatterns={showAllPatterns}
+                  onShowAllPatternsChange={(next) => {
+                    setShowAllPatterns(next);
+                    if (!next && selectedStrip && !stripIsInUse(selectedStrip)) {
+                      setSelectedStripKey("");
+                      setInvoiceSetupComplete(false);
+                    }
+                  }}
+                  selectedStripKey={selectedStripKey}
+                  selectedStrip={selectedStrip}
+                  registeredTemplate={registeredTemplate}
+                  templateDetail={templateDetail}
+                  loading={stripsLoading}
+                  error={stripsError}
+                  mode={invoiceMode}
+                  complete={invoiceSetupComplete}
+                  onRangeTypeChange={(next) => { setSetupRangeType(next); setSelectedStripKey(""); setInvoiceSetupComplete(false); }}
+                  onStripChange={(next) => { setTemplateDetail(null); setVatModeChosen(false); setSelectedStripKey(next); setInvoiceSetupComplete(false); }}
+                  onModeChange={(next) => { setVatModeChosen(true); if (next !== invoiceMode) { setInvoiceMode(next); setInvoiceSetupComplete(false); } }}
+                  onContinue={() => {
+                    if (!selectedStrip || !setupRangeType || stripFormIssue(selectedStrip)) return;
+                    setVatModeChosen(true);
+                    setInvoiceSetupComplete(true);
+                    requestAnimationFrame(() => document.getElementById("invoice-editor")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+                  }}
+                />
+            </fieldset>}
 
             {/* LEFT — Invoice / form data */}
-            <section className={`form-panel${!invoiceFormVisible ? " setup-only" : ""}`} onFocusCapture={(event) => highlightFormField(event.target, true)} onMouseOverCapture={(event) => highlightFormField(event.target)}>
+            <section hidden={!invoiceFormVisible} className={`form-panel${!invoiceFormVisible ? " setup-only" : ""}`} onFocusCapture={(event) => highlightFormField(event.target, true)} onMouseOverCapture={(event) => highlightFormField(event.target)}>
               {invoiceFormVisible && <div className="card-heading">
                 {template !== "invoice" && <div className="card-title">
                   <span className="step-number">01</span>
@@ -1091,39 +1127,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
                 <>
                   {template !== "invoice" && <InvoiceOptions value={invoice} onChange={setInvoice} issues={formIssues} />}
                   {template === "invoice" && <>
-                    <InvoiceSetupWizard
-                      rangeType={setupRangeType}
-                      strips={filteredStrips}
-                      rangeCounts={rangeCounts}
-                      registeredTemplates={registeredTemplates}
-                      tenant={new URL(domain).hostname.replace(/\.softdreams\.vn$/, "")}
-                      templateLoading={templateLoading}
-                      showAllPatterns={showAllPatterns}
-                      onShowAllPatternsChange={(next) => {
-                        setShowAllPatterns(next);
-                        if (!next && selectedStrip && !stripIsInUse(selectedStrip)) {
-                          setSelectedStripKey("");
-                          setInvoiceSetupComplete(false);
-                        }
-                      }}
-                      selectedStripKey={selectedStripKey}
-                      selectedStrip={selectedStrip}
-                      registeredTemplate={registeredTemplate}
-                      templateDetail={templateDetail}
-                      loading={stripsLoading}
-                      error={stripsError}
-                      mode={invoiceMode}
-                      complete={invoiceSetupComplete}
-                      onRangeTypeChange={(next) => { setSetupRangeType(next); setSelectedStripKey(""); setInvoiceSetupComplete(false); }}
-                      onStripChange={(next) => { setTemplateDetail(null); setVatModeChosen(false); setSelectedStripKey(next); setInvoiceSetupComplete(false); }}
-                      onModeChange={(next) => { setVatModeChosen(true); if (next !== invoiceMode) { setInvoiceMode(next); setInvoiceSetupComplete(false); } }}
-                      onContinue={() => {
-                        if (!selectedStrip || !setupRangeType || stripFormIssue(selectedStrip)) return;
-                        setVatModeChosen(true);
-                        setInvoiceSetupComplete(true);
-                        requestAnimationFrame(() => document.getElementById("invoice-editor")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-                      }}
-                    />
+
                     {invoiceFormVisible && <div>
                     <section className="invoice-batch-config" aria-label="Dải hóa đơn dùng chung">
                       <div className="invoice-parameters-heading"><h3>Tham số request</h3>
