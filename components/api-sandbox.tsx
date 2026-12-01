@@ -44,7 +44,6 @@ import { IMPORT_FIELD_HELP } from "@/lib/softdreams/import-field-help";
 import { buildHtmlInvoiceBatch, toHtmlVatInvoice, htmlFormIssues } from "@/lib/softdreams/html-invoice";
 import { recalculateMultiVatProduct, syncMultiVatInvoice } from "@/lib/softdreams/multi-vat";
 import { InvoiceIssuesPopup } from "./invoice-issues-popup";
-import { CompanySimulationSettings } from "./company-simulation-settings";
 import { switchVatForm } from "@/lib/softdreams/vat-form";
 import { applyInvoiceRange } from "@/lib/softdreams/invoice-range";
 import { SPECIAL_INVOICE_TYPES, filterStripsByStatus, stripDocumentType, stripYear, stripIsInUse, stripStatusLabel, stripKey, stripVatMode, templateVatMode, stripFormIssue, stripRangeCounts, type InvoiceStrip, type RegisteredTemplate } from "@/lib/softdreams/invoice-strips";
@@ -1146,7 +1145,6 @@ export function ApiSandbox({ domain }: { domain: string }) {
                       </label>
                       <p className="invoice-batch-note" role="status">{batchIssues.filter((issues) => !issues.length).length}/{invoices.length} hóa đơn đủ dữ liệu tại form. Giới hạn công cụ: {MAX_INVOICES_PER_REQUEST} hóa đơn/gói, tối đa 2 MB. Một hóa đơn sai có thể khiến cả gói bị từ chối. Mỗi hóa đơn cần Ikey riêng.</p>
                     </section>
-                    <CompanySimulationSettings simulation={companySimulation} onSimulationChange={setCompanySimulation} />
                     <h3 className="invoice-current-heading" id="invoice-editor">Đang nhập hóa đơn {selectedInvoice + 1} / {invoices.length}</h3>
                   </div>}</>}
 {template !== "invoice" && formIssues.length > 0 && <details className="invoice-form-issues" open><summary>{formIssues.length} trường cần kiểm tra trước khi gửi</summary><ul>{formIssues.map((issue, index) => <li key={index}><button type="button" onClick={() => {
