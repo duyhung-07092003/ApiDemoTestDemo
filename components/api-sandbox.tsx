@@ -323,6 +323,12 @@ export function ApiSandbox({ domain }: { domain: string }) {
   const selectedStrip = invoiceStrips.find((strip) => `${strip.pattern}|${strip.serial}|${strip.registerID ?? ""}` === selectedStripKey);
   const invoiceFormVisible = template !== "invoice" || (invoiceSetupComplete && !!selectedStrip && !!setupDocumentType && !!setupRangeType);
   const registeredTemplate = registeredTemplates.find((item) => String(item.InvPattern ?? "").toUpperCase() === String(selectedStrip?.pattern ?? "").toUpperCase());
+  const rangeCounts = useMemo(() => invoiceStrips.reduce<Record<string, number>>((counts, strip) => {
+    if (stripDocumentType(strip) !== setupDocumentType) return counts;
+    const type = String(strip.specialInvoice ?? 0);
+    counts[type] = (counts[type] ?? 0) + 1;
+    return counts;
+  }, {}), [invoiceStrips, setupDocumentType]);
   const filteredStrips = useMemo(() => invoiceStrips
     .filter((strip) => stripDocumentType(strip) === setupDocumentType && String(strip.specialInvoice ?? 0) === setupRangeType)
     .sort((a, b) => Number(stripIsInUse(b)) - Number(stripIsInUse(a)) || stripYear(b.pattern) - stripYear(a.pattern) || b.startDate.localeCompare(a.startDate)), [invoiceStrips, setupDocumentType, setupRangeType]);
@@ -1119,6 +1125,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
                       documentType={setupDocumentType}
                       rangeType={setupRangeType}
                       strips={filteredStrips}
+                      rangeCounts={rangeCounts}
                       selectedStripKey={selectedStripKey}
                       selectedStrip={selectedStrip}
                       registeredTemplate={registeredTemplate}
@@ -2067,12 +2074,13 @@ export function ApiSandbox({ domain }: { domain: string }) {
 }
 
 function InvoiceSetupWizard({
-  documentType, rangeType, strips, selectedStripKey, selectedStrip, registeredTemplate, templateDetail, loading, error, mode, complete,
+  documentType, rangeType, strips, rangeCounts, selectedStripKey, selectedStrip, registeredTemplate, templateDetail, loading, error, mode, complete,
   onDocumentTypeChange, onRangeTypeChange, onStripChange, onModeChange, onContinue,
 }: {
   documentType: SetupDocumentType | "";
   rangeType: string;
   strips: InvoiceStrip[];
+  rangeCounts: Record<string, number>;
   selectedStripKey: string;
   selectedStrip?: InvoiceStrip;
   registeredTemplate?: RegisteredTemplate;
@@ -2093,7 +2101,7 @@ function InvoiceSetupWizard({
     { value: "1", label: "Dải mua bán xe" },
     { value: "2", label: "Dải dịch vụ vận chuyển" },
     { value: "3", label: "Dải vận chuyển trên nền tảng TMĐT" },
-  ];
+  ].map((option) => ({ ...option, label: loading || error ? option.label : `${option.label} · ${rangeCounts[option.value] ?? 0} dải` }));
   return <section className="invoice-setup-wizard" aria-label="Chọn dải hóa đơn trước khi nhập">
     <div className="invoice-setup-heading"><span className="invoice-setup-heading-icon"><Settings size={21} aria-hidden="true" /></span><div><span className="eyebrow">Bước 01 · Thiết lập trước khi nhập</span><h3>Thiết lập hóa đơn của bạn</h3><p>Chọn dải phát hành và kiểu mẫu thuế để bắt đầu nhập liệu.</p></div><span className="invoice-setup-badge">{complete ? <><Check size={13} /> Đã thiết lập</> : "Bắt đầu tại đây"}</span></div>
     <div className="invoice-setup-grid">
