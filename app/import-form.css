@@ -17,6 +17,19 @@
 .invoice-pattern-filter { display: flex; align-items: center; gap: 8px; margin-top: 4px; color: var(--ui-text); font-size: 13px; cursor: pointer; }
 .invoice-pattern-filter input[type="checkbox"] { flex: 0 0 auto; width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; accent-color: var(--ui-solid); }
 .invoice-pattern-filter > small { margin-left: auto; white-space: nowrap; }
+.builder-input-full { grid-template-columns: minmax(0, 1fr); }
+.builder-input-full > .right-column { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; position: static; }
+.builder-input-full > .right-column.setup-pending { display: none; }
+.builder-input-full > .right-column > :is(.config-card, .compact-send-bar) { grid-column: 1 / -1; }
+@media (min-width: 1000px) {
+  .builder-input-full .invoice-setup-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr); }
+  .builder-input-full .invoice-setup-strip { grid-column: auto; }
+  .builder-input-full .invoice-setup-tax { grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr); align-items: center; }
+  .builder-input-full .import-content-form .form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 999px) {
+  .builder-input-full > .right-column { grid-template-columns: minmax(0, 1fr); }
+}
 .invoice-setup-status { margin: 12px 0 0; color: var(--ui-muted); font-size: 13px; }
 .invoice-setup-status.is-error { color: #b91c1c; }
 .invoice-setup-selected { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; padding: 10px 12px; border-radius: 9px; background: var(--ui-input); font-size: 13px; }

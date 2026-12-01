@@ -1038,8 +1038,8 @@ export function ApiSandbox({ domain }: { domain: string }) {
             </div>
           </section>
 
-          {/* ── Main 50/50 layout ── */}
-          <div className="builder-layout-v2">
+          {/* Full-width input, followed by request preview and response. */}
+          <div className="builder-layout-v2 builder-input-full">
 
             {/* LEFT — Invoice / form data */}
             <section className="form-panel" onFocusCapture={(event) => highlightFormField(event.target, true)} onMouseOverCapture={(event) => highlightFormField(event.target)}>
@@ -1058,7 +1058,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
                     </h2>
                     <p>
                       {template === "invoice"
-                        ? "Nhập hóa đơn bên trái; bên phải cập nhật request và bản xem trước. Bấm ? cạnh mỗi ô để đọc giải thích."
+                        ? "Nhập thông tin hóa đơn tại đây; request và bản xem trước cập nhật ở phía dưới. Bấm ? cạnh mỗi ô để đọc giải thích."
                         : template === "adjust-invoice"
                           ? "Thông tin hóa đơn gốc, lý do và hóa đơn điều chỉnh."
                           : template === "external-digest"
@@ -1699,7 +1699,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
             </section>
 
             {/* RIGHT — Config + Body + Response */}
-            <div className="right-column">
+            <div className={`right-column${!invoiceFormVisible ? " setup-pending" : ""}`}>
               {!invoiceFormVisible ? <section className="invoice-setup-preview" aria-label="Chờ thiết lập hóa đơn">
                 <span className="invoice-setup-preview-icon"><FileSearch size={30} aria-hidden="true" /></span>
                 <span className="eyebrow">THIẾT LẬP → NHẬP LIỆU → XEM TRƯỚC</span>
@@ -1974,7 +1974,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
                   <span>
                     <span className="live-pulse" /> Request preview </span>
                   <span>
-                    Tạo từ biểu mẫu bên trái <ArrowUpRight size={12} />
+                    Tạo từ biểu mẫu phía trên <ArrowUpRight size={12} />
                   </span>
                 </div>
               </section>
@@ -2031,7 +2031,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
                         : "Đang chờ request"}
                   </span>
                   <span>
-                    Kết quả hiển thị bên phải <ArrowUpRight size={12} />
+                    Kết quả phản hồi từ API <ArrowUpRight size={12} />
                   </span>
                 </div>
               </section>
