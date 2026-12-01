@@ -341,6 +341,7 @@ body, button, input, select, textarea, .styled-select-popup, .date-picker-popup 
 .sandbox-shell .content { width: 100%; max-width: 1540px; margin-inline: auto; padding: 28px 32px; }
 .sandbox-shell .form-panel { padding: 26px; border-radius: 18px; }
 .sandbox-shell .card-heading { margin-bottom: 24px; align-items: center; }
+.sandbox-shell .form-panel > .card-heading:not(:has(.card-title)) { justify-content: flex-end; margin-bottom: 16px; }
 .sandbox-shell .card-title h2 { font-size: 23px; letter-spacing: -.4px; }
 .sandbox-shell .card-title p { margin-top: 7px; font-size: 14px; }
 .sandbox-shell .field { gap: 9px; align-content: start; min-width: 0; }

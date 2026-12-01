@@ -1046,29 +1046,25 @@ export function ApiSandbox({ domain }: { domain: string }) {
             {/* LEFT — Invoice / form data */}
             <section className={`form-panel${!invoiceFormVisible ? " setup-only" : ""}`} onFocusCapture={(event) => highlightFormField(event.target, true)} onMouseOverCapture={(event) => highlightFormField(event.target)}>
               {invoiceFormVisible && <div className="card-heading">
-                <div className="card-title">
+                {template !== "invoice" && <div className="card-title">
                   <span className="step-number">01</span>
                   <div>
                     <h2>
-                      {template === "invoice"
-                        ? "Thông tin đầu vào"
-                        : template === "adjust-invoice"
+                      {template === "adjust-invoice"
                           ? "Thông tin điều chỉnh hóa đơn"
                           : template === "external-digest"
                             ? "Thông tin truy vấn digest"
                             : "Danh sách khóa hóa đơn"}
                     </h2>
                     <p>
-                      {template === "invoice"
-                        ? "Nhập thông tin hóa đơn tại đây; request và bản xem trước cập nhật ở phía dưới. Bấm ? cạnh mỗi ô để đọc giải thích."
-                        : template === "adjust-invoice"
+                      {template === "adjust-invoice"
                           ? "Thông tin hóa đơn gốc, lý do và hóa đơn điều chỉnh."
                           : template === "external-digest"
                             ? "Nhập mã số thuế và khoảng thời gian để lấy digest."
                             : "Nhập một hoặc nhiều Ikey cần tra cứu."}
                     </p>
                   </div>
-                </div>
+                </div>}
                 {invoiceFormVisible && <div className="editor-actions">
                   {isInvoice && (
                     <button
