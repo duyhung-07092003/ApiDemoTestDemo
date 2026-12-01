@@ -279,7 +279,6 @@ export function ApiSandbox({ domain }: { domain: string }) {
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [showConfig, setShowConfig] = useState(false);
   const [prettyPreview, setPrettyPreview] = useState(false);
-  const [showSerial, setShowSerial] = useState(false);
   const [invoiceStrips, setInvoiceStrips] = useState<InvoiceStrip[]>([]);
   const [registeredTemplates, setRegisteredTemplates] = useState<RegisteredTemplate[]>([]);
   const [templateDetail, setTemplateDetail] = useState<RegisteredTemplate | null>(null);
@@ -291,7 +290,6 @@ export function ApiSandbox({ domain }: { domain: string }) {
   const [selectedStripKey, setSelectedStripKey] = useState("");
   const [invoiceSetupComplete, setInvoiceSetupComplete] = useState(false);
   const [vatModeChosen, setVatModeChosen] = useState(false);
-  const serialVisible = showSerial || !!invoice.serial.trim();
   const [invoiceModes, setInvoiceModes] = useState<Array<"single" | "multi">>(["single"]);
   const [invoiceListFilter, setInvoiceListFilter] = useState<"all" | "errors" | "valid">("all");
   const invoiceMode = invoiceModes[selectedInvoice] ?? "single";
@@ -455,7 +453,6 @@ export function ApiSandbox({ domain }: { domain: string }) {
     setSetupRangeType("");
     setShowAllPatterns(false);
     setSelectedStripKey("");
-    setShowSerial(false);
     setInvoiceListFilter("all");
     setExplanation(null);
     setInvoices([createEmptyInvoice()]);
@@ -1129,15 +1126,6 @@ export function ApiSandbox({ domain }: { domain: string }) {
                   {template === "invoice" && <>
 
                     {invoiceFormVisible && <div>
-                    <section className="invoice-batch-config" aria-label="Dải hóa đơn dùng chung">
-                      <div className="invoice-parameters-heading"><h3>Tham số request</h3>
-                      <label className="import-inline-check"><input type="checkbox" checked={serialVisible} disabled={!!invoice.serial.trim()} aria-expanded={serialVisible} aria-controls="invoice-field-serial" onChange={(event) => setShowSerial(event.target.checked)} /><span>Xem Serial của dải</span></label></div>
-                      <div className="form-grid" data-serial-visible={serialVisible}>
-                        <Field validationField="pattern" label="Pattern · Mẫu số / định danh dải" xmlTag={null} help={IMPORT_FIELD_HELP.Pattern.rule}><input value={invoice.pattern} readOnly /></Field>
-                        <label className="field invoice-batch-range" id="invoice-field-specialInvoice"><span>Nhóm hàng hóa đặc trưng của dải</span><StyledSelect value={invoice.specialInvoice} disabled onChange={() => {}} options={[...SPECIAL_INVOICE_TYPES]} /><small>Lấy từ specialInvoice của dải đã chọn. Đổi dải ở phần thiết lập.</small></label>
-                        {serialVisible && <Field validationField="serial" label="Serial · Ký hiệu" xmlTag={null} help={IMPORT_FIELD_HELP.Serial.rule}><input value={invoice.serial} readOnly placeholder="Dải không có ký hiệu riêng" /></Field>}
-                      </div>
-                    </section>
                     <section className="invoice-batch-manager" aria-label="Danh sách hóa đơn trong gói">
                       <div className="invoice-batch-heading"><div><h3>Gói hóa đơn <span>{invoices.length}/{MAX_INVOICES_PER_REQUEST}</span></h3><p>Chọn một hóa đơn để nhập; dữ liệu được giữ khi chuyển hóa đơn.</p></div></div>
                       <div className="invoice-batch-toolbar">
