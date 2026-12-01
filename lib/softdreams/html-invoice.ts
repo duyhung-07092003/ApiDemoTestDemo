@@ -5,7 +5,6 @@ import { isFinancialLeaseInvoice } from "./multi-vat";
 export type InvoiceVatMode = "single" | "multi";
 export function htmlFormIssues(value: InvoiceInput, mode: InvoiceVatMode = "single") {
   const issues: Array<{ field: string; message: string }> = [];
-  if (value.pattern.trim() && !value.pattern.trim().startsWith("1")) issues.push({ field: "pattern", message: "Hai mẫu hóa đơn GTGT TT78 này cần Pattern bắt đầu bằng 1." });
   if (mode === "multi" && !value.sendDefaultVatRate) value.products.forEach((product, index) => {
     if (!product.feature && product.omitVatRate) issues.push({ field: `products[${index}].vat`, message: "Không có VATRate ở cả hóa đơn và dòng không Feature: API có thể trả 500. Khai thuế suất dòng hoặc bật VATRate mặc định." });
   });

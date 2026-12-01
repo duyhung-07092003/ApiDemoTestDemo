@@ -87,7 +87,7 @@ export function templateVatMode(view?: string | null): "single" | "multi" | null
 }
 
 export function stripFormIssue(strip: InvoiceStrip): string | null {
-  if (stripDocumentType(strip) !== "invoice" || !strip.pattern.trim().startsWith("1") || ![0, 1, 2, 3].includes(strip.specialInvoice)) return "Dải này chưa có form nhập phù hợp.";
+  if (stripDocumentType(strip) !== "invoice") return "Dải này thuộc chứng từ khác hóa đơn. Chọn dải hóa đơn để nhập theo mẫu thuế.";
   return null;
 }
 

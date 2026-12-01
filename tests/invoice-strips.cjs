@@ -42,7 +42,10 @@ assert.equal(templateVatMode("SingleVAT78"), "single");
 assert.equal(templateVatMode("MultiVATBasic78_pos"), "multi");
 assert.equal(templateVatMode("MultiVatFull78_exchangerate"), "multi");
 assert.equal(templateVatMode(null), null);
-assert.ok(stripFormIssue({ ...strip, specialInvoice: 4 }));
+assert.equal(stripFormIssue({ ...strip, specialInvoice: 4 }), null);
+for (const pattern of ["2C26TAA", "3C26TAA", "5K26TTT"]) {
+  assert.equal(stripFormIssue({ ...strip, pattern }), null);
+}
 assert.notEqual(stripKey(strip), stripKey({ ...strip, publishID: 21 }));
 assert.notEqual(stripKey(strip), stripKey({ ...strip, fromNo: 101, toNo: 200 }));
 const counts = stripRangeCounts([
