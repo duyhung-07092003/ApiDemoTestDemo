@@ -375,7 +375,9 @@ body, button, input, select, textarea, .styled-select-popup, .date-picker-popup 
 .sandbox-shell .invoice-setup-grid .styled-select-trigger { height: auto; min-height: 64px; padding: 12px 14px; }
 .sandbox-shell .invoice-setup-grid .styled-select-trigger > span:first-child,
 .sandbox-shell .invoice-setup-grid .styled-select-option-content > span:first-child { white-space: normal; line-height: 1.5; }
-.sandbox-shell .invoice-setup-strip .styled-select-option-content { flex-direction: column; align-items: flex-start; gap: 4px; }
+.sandbox-shell .invoice-setup-strip .styled-select-option-content { flex-direction: row; align-items: center; gap: 10px; }
+.sandbox-shell :is(.invoice-setup-strip, .onboarding-strip-select) .styled-select-option-content > span:first-child { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sandbox-shell :is(.invoice-setup-strip, .onboarding-strip-select) .styled-select-status { flex: 0 0 auto; margin-left: auto; white-space: nowrap; }
 .sandbox-shell .invoice-setup-tax-option { min-height: 90px; padding: 18px; gap: 12px; }
 .sandbox-shell .invoice-setup-tax-option strong { font-size: 16px; font-weight: 600; }
 .sandbox-shell .invoice-setup-tax-heading strong { font-size: 16px; }
@@ -395,7 +397,7 @@ body, button, input, select, textarea, .styled-select-popup, .date-picker-popup 
 .onboarding-strip-select { display: flex; gap: 10px; align-items: center; }
 .onboarding-strip-select > svg { flex: 0 0 auto; color: var(--ui-accent); }
 .onboarding-strip-select > .styled-select-trigger { flex: 1; min-width: 0; font-weight: 600; }
-.onboarding-strip-select .styled-select-option-content { align-items: center; }
+.onboarding-strip-select .styled-select-option-content { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
 .onboarding-strip-select .styled-select-status { font-size: 12px; }
 .onboarding-note { margin: 12px 0 0; color: var(--ui-muted); font-size: 14px; line-height: 1.7; }
 .onboarding-error { margin-top: 12px; color: #b91c1c; font-size: 14px; }
@@ -444,7 +446,7 @@ body, button, input, select, textarea, .styled-select-popup, .date-picker-popup 
   .onboarding-continue { padding: 20px 14px; gap: 12px; }
   .onboarding-continue .send-button { width: 100%; justify-content: center; }
   .onboarding-strip-select { gap: 6px; }
-  .onboarding-strip-select .styled-select-option-content { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .onboarding-strip-select .styled-select-option-content { align-items: center; flex-direction: row; gap: 8px; }
   .invoice-template-dialog > header { padding: 16px; }
   .invoice-template-dialog h3 { font-size: 18px; }
 }
