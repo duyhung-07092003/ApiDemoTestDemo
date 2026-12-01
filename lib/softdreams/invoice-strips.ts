@@ -79,10 +79,7 @@ export function templateVatMode(view?: string | null): "single" | "multi" | null
 }
 
 export function stripFormIssue(strip: InvoiceStrip): string | null {
-  if (stripDocumentType(strip) !== "invoice") return "Dải này cần biểu mẫu riêng cho biên lai, chứng từ TNCN hoặc phiếu xuất kho. Form nhập hiện tại chỉ hỗ trợ hóa đơn TT78.";
-  if (!strip.pattern.trim().startsWith("1")) return "Form hiện tại dành cho hóa đơn GTGT TT78 có Pattern bắt đầu bằng 1. Dải này cần biểu mẫu phù hợp với loại hóa đơn.";
-  if (strip.specialInvoice === 4) return "Dải hàng hóa phải đăng ký quyền sử dụng / sở hữu đã được nhận diện. Cần bổ sung cấu trúc Extra của nhóm 4 trước khi mở form nhập.";
-  if (![0, 1, 2, 3].includes(strip.specialInvoice)) return "Form chưa hỗ trợ nhóm hàng hóa đặc trưng của dải này.";
+  if (stripDocumentType(strip) !== "invoice" || !strip.pattern.trim().startsWith("1") || ![0, 1, 2, 3].includes(strip.specialInvoice)) return "Dải này chưa có form nhập phù hợp.";
   return null;
 }
 

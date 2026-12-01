@@ -51,13 +51,6 @@
 .invoice-setup-tax-option:focus-visible { outline: 3px solid var(--ui-accent); outline-offset: 3px; }
 .invoice-setup-tax-option:disabled { cursor: default; opacity: .5; }
 .invoice-setup-tax-option:disabled[aria-pressed="true"] { opacity: 1; }
-.invoice-strip-details { margin-top: 12px; color: var(--ui-text); border: 1px solid var(--ui-line); border-radius: 10px; font-size: 12px; }
-.invoice-strip-details summary { padding: 12px; color: var(--ui-accent); font-weight: 700; cursor: pointer; }
-.invoice-strip-details dl { display: grid; gap: 0; margin: 0 12px; }
-.invoice-strip-details dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 9px 0; border-top: 1px solid var(--ui-line); }
-.invoice-strip-details dt { color: var(--ui-muted); }
-.invoice-strip-details dd { margin: 0; overflow-wrap: anywhere; }
-.invoice-strip-details p { margin: 12px; color: var(--ui-muted); line-height: 1.6; }
 .invoice-setup-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--ui-line); }
 .invoice-setup-footer > span { color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
 .invoice-setup-continue { flex-shrink: 0; min-height: 42px; }
@@ -390,7 +383,6 @@ body, button, input, select, textarea, .styled-select-popup, .date-picker-popup 
 .sandbox-shell :is(.send-button, .subtle-button) { min-height: 40px; border-radius: 9px; padding-inline: 15px; }
 .sandbox-shell .send-button { min-height: 46px; font-size: 15px; }
 .sandbox-shell .invoice-batch-config, .sandbox-shell .invoice-batch-manager { padding: 22px; border-radius: 14px; }
-.sandbox-shell .invoice-strip-details { font-size: 14px; }
 .sandbox-shell :is(.request-preview, .response-code, .body-editor) { font-family: "Cascadia Code", Consolas, monospace; font-size: 14px; line-height: 1.75; }
 .styled-select-popup { font-family: var(--ui-font); }
 .styled-select-popup .styled-select-option-content { flex-direction: column; align-items: flex-start; gap: 4px; }
