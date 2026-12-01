@@ -268,6 +268,13 @@ async function main() {
   assert.throws(() => validateInvoice(rules), /provinceCode/);
   rules.products[0].extra = JSON.stringify({ SKhung: "frame", SMay: "engine", Pos: 1 });
   assert.doesNotThrow(() => validateInvoice(rules)); // Old vehicle format does not require the eight buyer fields.
+  const { invoiceIssues } = load("lib/softdreams/validate.ts");
+  rules.products[0].extra = JSON.stringify({ SKhung: "frame" });
+  assert.ok(invoiceIssues(rules).some(issue => issue.field === "products[0].extra.SMay"));
+  const badVehicle = fixtureInvoice();
+  setField(lineOf(badVehicle), "Feature", "5");
+  setField(lineOf(badVehicle), "Extra", JSON.stringify({ SKhung: "frame" }));
+  assert.ok(reportFor(badVehicle, { specialInvoice: "1" }).issues.some(issue => issue.path.endsWith("/Extra/SMay")));
   rules = fresh(); rules.products[0].vatRateOther = "100"; rules.products[0].vat = -3;
   assert.throws(() => validateInvoice(rules), /99.99/);
   console.log("PASS: XML, validation, fixed endpoint, auth, business errors, success, network failure. No external requests.");

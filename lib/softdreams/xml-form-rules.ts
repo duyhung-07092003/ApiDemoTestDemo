@@ -43,7 +43,7 @@ export function xmlFormIssues(invoice: Element, wrapper: Element, options: XmlOp
   return invoiceIssues(data).filter((issue) => !(!hasInvoiceVatRate && ["vatRate", "vatRateOther"].includes(issue.field))).map((issue) => {
     const product = /^products\[(\d+)\](?:\.(.+))?$/.exec(issue.field);
     const fee = /^fees\[(\d+)\]\.(.+)$/.exec(issue.field);
-    const issuePath = product ? path + "/Products/Product[" + (Number(product[1]) + 1) + "]" + (product[2] ? "/" + (productTags[product[2]] ?? product[2]) : "")
+    const issuePath = product ? path + "/Products/Product[" + (Number(product[1]) + 1) + "]" + (product[2] ? "/" + (product[2].startsWith("extra.") ? "Extra/" + product[2].slice(6) : productTags[product[2]] ?? product[2]) : "")
       : fee ? path + "/InvoiceFees/InvoiceFee[" + (Number(fee[1]) + 1) + "]/" + (fee[2][0].toUpperCase() + fee[2].slice(1))
       : ["profile", "specialInvoice"].includes(issue.field) ? "/Context/" + issue.field : path + "/" + (tags[issue.field as keyof typeof tags] ?? issue.field);
     return { level: "error", path: issuePath, message: issue.message, suggestion: "Đối chiếu trường này với loại mẫu và dải hóa đơn đã chọn." };

@@ -104,7 +104,10 @@ export function invoiceIssues(data: InvoiceInput): InvoiceIssue[] {
     const feature = p.feature || (totals.amount < 0 ? "3" : totals.amount === 0 ? "4" : "1");
     if (feature === "3") { hasDiscount = true; discounts += Math.abs(totals.amount); }
     if (["1", "5"].includes(feature)) { if (totals.amount < 0) discounts += Math.abs(totals.amount); else goods += totals.amount; }
-    specialProductIssues(data.specialInvoice, feature, p.extra).forEach((message) => field("extra", message));
+    specialProductIssues(data.specialInvoice, feature, p.extra).forEach((message) => {
+      const extraKey = /^Extra\.([A-Za-z0-9_]+)/.exec(message)?.[1];
+      field(extraKey ? "extra." + extraKey : "extra", message);
+    });
   });
   if (hasDiscount && (goods === 0 || discounts > goods)) add("products", "Chiết khấu vượt tiền hàng hoặc không có hàng hóa; kiểm tra lại (trừ mẫu được cấu hình miễn kiểm tra).");
   if (!Object.values(calculateInvoice(data)).every(Number.isFinite)) add("amountOverride", "Tổng tiền vượt miền số hợp lệ.");

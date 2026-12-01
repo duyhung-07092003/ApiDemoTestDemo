@@ -476,7 +476,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
     requestAnimationFrame(() => document.getElementById("invoice-batch-selector")?.scrollIntoView({ block: "nearest", inline: "nearest" }));
   }
   function focusInvoiceIssue(index: number, issue: { field: string }) {
-    const productIndex = issue.field.match(/^products\[(\d+)\]\.extra$/)?.[1];
+    const productIndex = issue.field.match(/^products\[(\d+)\]\.extra(?:\.|$)/)?.[1];
     const targetField = productIndex !== undefined && invoices[index].specialInvoice === "0" ? `products[${productIndex}].feature` : issue.field;
     if (targetField !== issue.field) setExplanation({ tag: "Feature", scope: "product", index: Number(productIndex), invoiceIndex: index });
     else setExplanation(null);
@@ -1552,7 +1552,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
 ))}
   </div>
 </details>
-{product.feature === "5" && invoice.specialInvoice !== "0" && <div className="product-special-extra" data-xml-tag="Extra" data-xml-scope="product" data-xml-index={index}><strong>Thông tin hàng hóa đặc trưng</strong><SpecialExtraFields type={invoice.specialInvoice} value={product.extra} onChange={(value) => updateProduct(index, "extra", value)} /></div>}
+{product.feature === "5" && invoice.specialInvoice !== "0" && <div className="product-special-extra" data-xml-tag="Extra" data-xml-scope="product" data-xml-index={index}><strong>Thông tin hàng hóa đặc trưng</strong><SpecialExtraFields fieldPrefix={`products[${index}].extra`} issues={formIssues} type={invoice.specialInvoice} value={product.extra} onChange={(value) => updateProduct(index, "extra", value)} /></div>}
                         {invoice.products.length > 1 && (
                           <button
                             className="remove-product"
