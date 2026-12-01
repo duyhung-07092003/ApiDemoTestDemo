@@ -93,9 +93,9 @@ export function ImportInvoiceForm({ value, onChange, issues, explanation, onClos
       <h4 className="import-field-group-title">Thông tin người mua</h4>
       {field("customer", "CusName", `Tên đơn vị mua${value.profile !== "receipt" && !value.tax && !car ? " (điền 1 trong 2)" : ""}`, needsBuyerDetails, "Ít nhất một trong CusName/Buyer phải có giá trị với mẫu TT78. Có mã số thuế thì CusName và CusAddress bắt buộc.", input("customer", 400))}
       {field("buyer", "Buyer", "Tên người mua hàng (điền 1 trong 2)", false, "Khách lẻ có thể chỉ điền Buyer; tối đa 100 ký tự. Không để trống đồng thời Buyer và CusName.", input("buyer", 100))}
-      {value.profile !== "receipt" && <p className="import-full-note">Cần điền ít nhất một trong CusName hoặc Buyer: khách lẻ điền Buyer, khách là đơn vị điền CusName. Có CusTaxCode thì bắt buộc cả CusName và CusAddress.</p>}
       {field("tax", "CusTaxCode", "Mã số thuế người mua", car, "10 số, 10 số-3 số hoặc 12 số; khoảng trắng được loại bỏ khi gửi.", input("tax"), true)}
       {field("address", "CusAddress", "Địa chỉ người mua", needsBuyerDetails, "Bắt buộc khi có mã số thuế hoặc dải mua bán xe với mẫu TT78. Tối đa 400 ký tự.", input("address", 400), true)}
+      {value.profile !== "receipt" && <p className="import-full-note">Cần điền ít nhất một trong CusName hoặc Buyer: khách lẻ điền Buyer, khách là đơn vị điền CusName. Có CusTaxCode thì bắt buộc cả CusName và CusAddress.</p>}
       <h4 className="import-field-group-title">Thời gian &amp; tiền tệ</h4>
       {field("date", "ArisingDate", "Ngày phát sinh (trống = hôm nay)", false, "Không có công thức, nhập trực tiếp. XML dùng dd/MM/yyyy; năm phải khớp Pattern. Trống: API lấy ngày hiện tại.", <DateInput value={value.date} onChange={(event) => update("date", event.target.value)} />, true)}
       {field("currency", "CurrencyUnit", "Đơn vị tiền tệ", value.profile !== "receipt", "VND làm tròn đến đồng; ngoại tệ làm tròn 2 chữ số thập phân.", <StyledSelect value={value.currency} onChange={(currency) => {
