@@ -9,7 +9,7 @@ const code = ts.transpileModule(fs.readFileSync("lib/softdreams/invoice-strips.t
 vm.runInNewContext(code, { module: moduleData, exports: moduleData.exports });
 const {
   stripDocumentType, stripYear, stripIsInUse, stripStatusLabel, stripVatMode,
-  stripKey, stripFormIssue, stripRangeCounts, SPECIAL_INVOICE_TYPES,
+  stripKey, stripFormIssue, stripRangeCounts, filterStripsByStatus, SPECIAL_INVOICE_TYPES,
 } = moduleData.exports;
 
 const strip = {
@@ -49,4 +49,10 @@ assert.equal(counts[0], 2); // Includes expired/cancelled rows from the API.
 assert.equal(counts[4], 1);
 assert.ok(SPECIAL_INVOICE_TYPES.some((item) => item.value === "4"));
 assert.equal(stripRangeCounts([strip], "pit")[0], undefined);
+const statuses = [0, 1, 2, 3].map((status) => ({ ...strip, status }));
+assert.equal(filterStripsByStatus(statuses).length, 1);
+assert.equal(filterStripsByStatus(statuses)[0].status, 2);
+assert.equal(filterStripsByStatus(statuses, true).length, 4);
+assert.equal(stripRangeCounts(filterStripsByStatus(statuses), "invoice")[0], 1);
+assert.equal(stripRangeCounts(filterStripsByStatus(statuses, true), "invoice")[0], 4);
 console.log("PASS: source-based document types, status, nullable VAT mode, strip identity, category counts, and unsupported form guards.");

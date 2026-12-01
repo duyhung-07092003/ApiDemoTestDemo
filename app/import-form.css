@@ -14,6 +14,9 @@
 .invoice-setup-grid .styled-select-trigger { min-height: 46px; background: var(--ui-surface); }
 .styled-select-placeholder { color: var(--ui-muted); font-weight: 400; }
 .invoice-setup-grid small { color: var(--ui-muted); font-size: 12px; }
+.invoice-pattern-filter { display: flex; align-items: center; gap: 8px; margin-top: 4px; color: var(--ui-text); font-size: 13px; cursor: pointer; }
+.invoice-pattern-filter input[type="checkbox"] { flex: 0 0 auto; width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; accent-color: var(--ui-solid); }
+.invoice-pattern-filter > small { margin-left: auto; white-space: nowrap; }
 .invoice-setup-status { margin: 12px 0 0; color: var(--ui-muted); font-size: 13px; }
 .invoice-setup-status.is-error { color: #b91c1c; }
 .invoice-setup-selected { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; padding: 10px 12px; border-radius: 9px; background: var(--ui-input); font-size: 13px; }

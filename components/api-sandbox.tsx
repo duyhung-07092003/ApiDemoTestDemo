@@ -45,7 +45,7 @@ import { recalculateMultiVatProduct, syncMultiVatInvoice } from "@/lib/softdream
 import { InvoiceIssuesPopup } from "./invoice-issues-popup";
 import { CompanySimulationSettings } from "./company-simulation-settings";
 import { applyInvoiceRange } from "@/lib/softdreams/invoice-range";
-import { DOCUMENT_TYPES, SPECIAL_INVOICE_TYPES, stripDocumentType, stripYear, stripIsInUse, stripStatusLabel, stripKey, stripVatMode, stripFormIssue, stripRangeCounts, type InvoiceStrip, type SetupDocumentType } from "@/lib/softdreams/invoice-strips";
+import { DOCUMENT_TYPES, SPECIAL_INVOICE_TYPES, filterStripsByStatus, stripDocumentType, stripYear, stripIsInUse, stripStatusLabel, stripKey, stripVatMode, stripFormIssue, stripRangeCounts, type InvoiceStrip, type SetupDocumentType } from "@/lib/softdreams/invoice-strips";
 
 type TemplateId =
   | "invoice"
@@ -286,6 +286,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
   const [stripsError, setStripsError] = useState("");
   const [setupDocumentType, setSetupDocumentType] = useState<SetupDocumentType | "">("");
   const [setupRangeType, setSetupRangeType] = useState("");
+  const [showAllPatterns, setShowAllPatterns] = useState(false);
   const [selectedStripKey, setSelectedStripKey] = useState("");
   const [invoiceSetupComplete, setInvoiceSetupComplete] = useState(false);
   const serialVisible = showSerial || !!invoice.serial.trim();
@@ -296,10 +297,11 @@ export function ApiSandbox({ domain }: { domain: string }) {
   const invoiceFormVisible = template !== "invoice" || (invoiceSetupComplete && !!selectedStrip && !!setupDocumentType && !!setupRangeType && !stripFormIssue(selectedStrip));
   const registeredTemplate = registeredTemplates.find((item) => selectedStrip?.registerID && item.id === selectedStrip.registerID)
     ?? registeredTemplates.find((item) => String(item.InvPattern ?? "").toUpperCase() === String(selectedStrip?.pattern ?? "").toUpperCase());
-  const rangeCounts = useMemo(() => stripRangeCounts(invoiceStrips, setupDocumentType), [invoiceStrips, setupDocumentType]);
-  const filteredStrips = useMemo(() => invoiceStrips
+  const statusFilteredStrips = useMemo(() => filterStripsByStatus(invoiceStrips, showAllPatterns), [invoiceStrips, showAllPatterns]);
+  const rangeCounts = useMemo(() => stripRangeCounts(statusFilteredStrips, setupDocumentType), [statusFilteredStrips, setupDocumentType]);
+  const filteredStrips = useMemo(() => statusFilteredStrips
     .filter((strip) => stripDocumentType(strip) === setupDocumentType && String(strip.specialInvoice ?? 0) === setupRangeType)
-    .sort((a, b) => Number(stripIsInUse(b)) - Number(stripIsInUse(a)) || (stripYear(b.pattern) ?? 0) - (stripYear(a.pattern) ?? 0) || b.startDate.localeCompare(a.startDate)), [invoiceStrips, setupDocumentType, setupRangeType]);
+    .sort((a, b) => Number(stripIsInUse(b)) - Number(stripIsInUse(a)) || (stripYear(b.pattern) ?? 0) - (stripYear(a.pattern) ?? 0) || b.startDate.localeCompare(a.startDate)), [statusFilteredStrips, setupDocumentType, setupRangeType]);
   useEffect(() => {
     if (template !== "invoice" || invoiceStrips.length) return;
     let cancelled = false;
@@ -449,6 +451,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
     setInvoiceSetupComplete(false);
     setSetupDocumentType("");
     setSetupRangeType("");
+    setShowAllPatterns(false);
     setSelectedStripKey("");
     setShowSerial(false);
     setInvoiceListFilter("all");
@@ -1095,6 +1098,14 @@ export function ApiSandbox({ domain }: { domain: string }) {
                       rangeType={setupRangeType}
                       strips={filteredStrips}
                       rangeCounts={rangeCounts}
+                      showAllPatterns={showAllPatterns}
+                      onShowAllPatternsChange={(next) => {
+                        setShowAllPatterns(next);
+                        if (!next && selectedStrip && !stripIsInUse(selectedStrip)) {
+                          setSelectedStripKey("");
+                          setInvoiceSetupComplete(false);
+                        }
+                      }}
                       selectedStripKey={selectedStripKey}
                       selectedStrip={selectedStrip}
                       registeredTemplate={registeredTemplate}
@@ -2043,13 +2054,15 @@ export function ApiSandbox({ domain }: { domain: string }) {
 }
 
 function InvoiceSetupWizard({
-  documentType, rangeType, strips, rangeCounts, selectedStripKey, selectedStrip, registeredTemplate, templateDetail, loading, error, mode, complete,
+  documentType, rangeType, strips, rangeCounts, showAllPatterns, onShowAllPatternsChange, selectedStripKey, selectedStrip, registeredTemplate, templateDetail, loading, error, mode, complete,
   onDocumentTypeChange, onRangeTypeChange, onStripChange, onModeChange, onContinue,
 }: {
   documentType: SetupDocumentType | "";
   rangeType: string;
   strips: InvoiceStrip[];
   rangeCounts: Record<string, number>;
+  showAllPatterns: boolean;
+  onShowAllPatternsChange: (value: boolean) => void;
   selectedStripKey: string;
   selectedStrip?: InvoiceStrip;
   registeredTemplate?: RegisteredTemplate;
@@ -2073,7 +2086,10 @@ function InvoiceSetupWizard({
     <div className="invoice-setup-grid">
       <label className="field"><span><b className="invoice-setup-step">1</b> Hóa đơn</span><StyledSelect value={documentType} placeholder="Chọn hóa đơn" onChange={(value) => onDocumentTypeChange(value as SetupDocumentType)} options={[...DOCUMENT_TYPES]} /></label>
       <label className="field"><span><b className="invoice-setup-step">2</b> Loại hóa đơn</span><StyledSelect value={rangeType} placeholder="Chọn loại hóa đơn" disabled={!documentType} onChange={onRangeTypeChange} options={rangeOptions} /></label>
-      <label className="field invoice-setup-strip"><span><b className="invoice-setup-step">3</b> Dải hóa đơn</span><StyledSelect searchable placeholder={loading ? "Đang tải dải hóa đơn…" : "Chọn dải hóa đơn"} searchPlaceholder="Tìm theo pattern hoặc serial" value={selectedStripKey} disabled={!documentType || !rangeType || loading || !strips.length} onChange={onStripChange} options={strips.map((strip) => ({ value: keyOf(strip), label: `${strip.pattern}${strip.serial?.trim() ? ` · ${strip.serial}` : ""}${stripYear(strip.pattern) ? ` · ${stripYear(strip.pattern)}` : ""}`, keywords: `${strip.pattern} ${strip.serial ?? ""}`, status: stripStatusLabel(strip.status), tone: stripIsInUse(strip) ? "success" as const : strip.status === 3 ? "danger" as const : undefined }))} /><small>Số đếm gồm mọi dải API trả về, kể cả dải hết số hoặc đã hủy/ngừng dùng.</small></label>
+      <div className="field invoice-setup-strip"><span><b className="invoice-setup-step">3</b> Dải hóa đơn</span><StyledSelect searchable placeholder={loading ? "Đang tải dải hóa đơn…" : "Chọn dải hóa đơn"} searchPlaceholder="Tìm theo pattern hoặc serial" value={selectedStripKey} disabled={!documentType || !rangeType || loading || !strips.length} onChange={onStripChange} options={strips.map((strip) => ({ value: keyOf(strip), label: `${strip.pattern}${strip.serial?.trim() ? ` · ${strip.serial}` : ""}${stripYear(strip.pattern) ? ` · ${stripYear(strip.pattern)}` : ""}`, keywords: `${strip.pattern} ${strip.serial ?? ""}`, status: stripStatusLabel(strip.status), tone: stripIsInUse(strip) ? "success" as const : strip.status === 3 ? "danger" as const : undefined }))} />
+        <label className="invoice-pattern-filter"><input type="checkbox" checked={showAllPatterns} onChange={(event) => onShowAllPatternsChange(event.target.checked)} /><span>Hiện toàn bộ Pattern</span><small>{strips.length} dải</small></label>
+        <small>{showAllPatterns ? "Đang hiện mọi trạng thái, gồm cả dải chưa sử dụng và hết số/hủy/ngừng dùng." : "Chỉ hiện dải đang sử dụng (status = 2). Số đếm loại hóa đơn áp dụng cùng bộ lọc."}</small>
+      </div>
     </div>
     {loading && <p className="invoice-setup-status">Đang tải danh sách dải hóa đơn…</p>}
     {error && <p className="invoice-setup-status is-error" role="alert">{error}</p>}

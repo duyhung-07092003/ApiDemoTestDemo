@@ -55,6 +55,10 @@ export function stripIsInUse(strip: Pick<InvoiceStrip, "status">) {
   return strip.status === 2;
 }
 
+export function filterStripsByStatus(strips: InvoiceStrip[], showAll = false) {
+  return strips.filter((strip) => showAll || stripIsInUse(strip));
+}
+
 export function stripStatusLabel(status: number) {
   return ({ 0: "Mới tạo / đã gửi", 1: "Chưa sử dụng", 2: "Đang sử dụng", 3: "Hết số hoặc đã hủy / ngừng sử dụng" } as Record<number, string>)[status] ?? `Trạng thái ${status}`;
 }
