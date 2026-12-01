@@ -33,7 +33,12 @@ export function StyledSelect({ value, options, onChange, disabled, className = "
     <Select.Portal>
       <Select.Positioner className="styled-select-positioner" sideOffset={6} alignItemWithTrigger={false}>
         <Select.Popup className={`styled-select-popup ${popupClassName}`}>
-          {searchable && <div className="styled-select-search"><Search size={15} aria-hidden="true" /><input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => event.stopPropagation()} placeholder={searchPlaceholder} aria-label={searchPlaceholder} /></div>}
+          {searchable && <div className="styled-select-search"><Search size={15} aria-hidden="true" /><input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            event.currentTarget.closest(".styled-select-popup")?.querySelector<HTMLElement>('.styled-select-item:not([data-disabled])')?.click();
+          }} placeholder={searchPlaceholder} aria-label={searchPlaceholder} /></div>}
           <Select.List className="styled-select-list">
             {visibleOptions.map((option) => <Select.Item className="styled-select-item" key={String(option.value)} value={String(option.value)} disabled={option.disabled} data-tone={option.tone}>
               <Select.ItemText className="styled-select-item-text">{menuContent(option)}</Select.ItemText><Select.ItemIndicator className="styled-select-check"><Check size={15} /></Select.ItemIndicator>
