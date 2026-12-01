@@ -211,14 +211,15 @@
 .import-full-note { grid-column: 1 / -1; }
 .amount-words-control { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 7px 8px; }
 .amount-total-control { display: grid; gap: 7px; }
-.sandbox-shell .import-content-form :is(.amount-total-control, .amount-words-control) { width: 100%; min-width: 0; align-self: stretch; grid-template-columns: minmax(0, 1fr); }
+.sandbox-shell .import-content-form :is(.amount-total-control, .amount-words-control) { width: 100%; min-width: 0; align-self: stretch; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 8px; }
 .import-invoice-grid > [data-xml-tag="AmountInWords"] { grid-column: 1 / -1; }
 .amount-total-control > button { justify-self: start; }
-.amount-total-control > small { color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
+.amount-total-control > small { grid-column: 1 / -1; color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
 .amount-words-control > input, .amount-total-control > input { width: 100%; min-width: 0; box-sizing: border-box; }
 .sandbox-shell .amount-words-control > textarea { display: block; width: 100%; min-width: 0; min-height: 64px; field-sizing: content; padding: 10px 12px; border: 1px solid var(--ui-line); border-radius: 8px; color: var(--ui-text); background: var(--ui-input); font: inherit; font-size: var(--ui-text-input); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; resize: vertical; }
 .sandbox-shell .amount-words-control > textarea:focus { outline: none; border-color: var(--ui-solid); box-shadow: 0 0 0 3px var(--ui-focus); }
 .amount-words-control > button { justify-self: start; min-height: 38px; padding-inline: 12px; }
+.sandbox-shell :is(.amount-total-control, .amount-words-control) > button { align-self: start; min-height: 40px; white-space: nowrap; }
 .amount-words-control > small { grid-column: 1 / -1; color: #b91c1c; }
 .import-products { margin-top: 24px; }
 .import-product { margin: 14px 0; padding: 14px; border: 1px solid var(--ui-line); border-radius: 12px; background: var(--ui-surface); }
