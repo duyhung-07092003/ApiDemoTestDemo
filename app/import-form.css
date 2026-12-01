@@ -202,12 +202,13 @@
 .import-inline-check { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0; color: var(--ui-text); font-size: 14px; line-height: 1.5; }
 .import-inline-check > input { flex-shrink: 0; width: 16px; height: 16px; margin-top: 3px; accent-color: var(--ui-solid); }
 .import-full-note { grid-column: 1 / -1; }
-.amount-words-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 7px 8px; }
+.amount-words-control { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 7px 8px; }
 .amount-total-control { display: grid; gap: 7px; }
+.import-invoice-grid > [data-xml-tag="AmountInWords"] { grid-column: 1 / -1; }
 .amount-total-control > button { justify-self: start; }
 .amount-total-control > small { color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
-.amount-words-control > input { min-width: 0; }
-.amount-words-control > button { align-self: stretch; min-height: 44px; padding-inline: 12px; }
+.amount-words-control > input, .amount-total-control > input { width: 100%; min-width: 0; box-sizing: border-box; }
+.amount-words-control > button { justify-self: start; min-height: 38px; padding-inline: 12px; }
 .amount-words-control > small { grid-column: 1 / -1; color: #b91c1c; }
 .import-products { margin-top: 24px; }
 .import-product { margin: 14px 0; padding: 14px; border: 1px solid var(--ui-line); border-radius: 12px; background: var(--ui-surface); }
@@ -263,6 +264,13 @@
 .invoice-document-preview .gross-preview tr:not(.gross-active) { color: var(--ui-muted); opacity: .58; }
 .invoice-document-preview .gross-preview tr.gross-active { color: var(--ui-text); background: color-mix(in srgb, var(--ui-solid) 10%, var(--ui-surface)); font-weight: 700; }
 .sandbox-shell[data-theme="dark"] :is(.multi-vat-notice, .multi-vat-summary) { background: var(--ui-input); }
+.sandbox-shell[data-theme="dark"] .multi-vat-notice { color: #fdba74 !important; }
+.sandbox-shell[data-theme="dark"] .multi-vat-summary { color: #86efac; }
+.sandbox-shell[data-theme="dark"] .multi-vat-summary.is-warning { color: #fdba74; }
+.sandbox-shell[data-theme="dark"] :is(.import-products > h3, .import-section-heading h3, .import-section-heading h4) { color: var(--ui-text); }
+.sandbox-shell[data-theme="dark"] :is(.import-section-heading code, .import-products > h3 code) { color: var(--ui-accent); }
+.sandbox-shell[data-theme="dark"] .formula-matches { color: #86efac; }
+.sandbox-shell[data-theme="dark"] :is(.amount-words-control > small, .onboarding-error, .invoice-setup-status.is-error) { color: #fca5a5; }
 .sandbox-shell[data-theme="dark"] .request-local-status.ready { color: #86efac; }
 .sandbox-shell[data-theme="dark"] .request-local-status.needs-attention { color: #fcd34d; }
 .sandbox-shell[data-theme="dark"] .request-local-status.ready, .sandbox-shell[data-theme="dark"] .request-local-status.needs-attention { background: var(--ui-input); }
@@ -480,10 +488,10 @@ body, button, input, select, textarea, .styled-select-popup, .date-picker-popup 
 .styled-select-popup-ranges .styled-select-item-text { flex: 1; min-width: 0; }
 .styled-select-rich-option { display: flex; width: 100%; min-width: 0; align-items: center; justify-content: space-between; gap: 18px; }
 .styled-select-rich-details { display: grid; flex: 1; min-width: 0; gap: 6px; }
-.styled-select-rich-details strong { color: #1e293b; font-size: 15px; font-weight: 650; }
-.styled-select-rich-details small { color: #64748b; font-size: 13px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
+.styled-select-rich-details strong { color: var(--ui-text); font-size: 15px; font-weight: 650; }
+.styled-select-rich-details small { color: var(--ui-muted); font-size: 13px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
 .styled-select-rich-badges { display: flex; flex: 0 0 auto; max-width: 48%; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
-.styled-select-rich-badge { padding: 3px 8px; border: 1px solid #e2e8f0; border-radius: 999px; color: #64748b; background: #fff; font-size: 12px; font-weight: 500; line-height: 1.4; white-space: nowrap; }
+.styled-select-rich-badge { padding: 3px 8px; border: 1px solid var(--ui-line); border-radius: 999px; color: var(--ui-muted); background: var(--ui-surface); font-size: 12px; font-weight: 500; line-height: 1.4; white-space: nowrap; }
 .styled-select-rich-badge.success { color: #15803d; border-color: #86efac; background: #f0fdf4; }
 .styled-select-rich-badge.danger { color: #b91c1c; border-color: #fecaca; background: #fff1f2; }
 @media (max-width: 640px) {
