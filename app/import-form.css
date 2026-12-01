@@ -204,6 +204,7 @@
 .import-full-note { grid-column: 1 / -1; }
 .amount-words-control { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 7px 8px; }
 .amount-total-control { display: grid; gap: 7px; }
+.sandbox-shell .import-content-form :is(.amount-total-control, .amount-words-control) { width: 100%; min-width: 0; align-self: stretch; grid-template-columns: minmax(0, 1fr); }
 .import-invoice-grid > [data-xml-tag="AmountInWords"] { grid-column: 1 / -1; }
 .amount-total-control > button { justify-self: start; }
 .amount-total-control > small { color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
