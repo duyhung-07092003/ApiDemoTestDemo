@@ -337,8 +337,8 @@ body, button, input, select, textarea, .styled-select-popup, .date-picker-popup 
 .sandbox-shell { line-height: 1.6; }
 .sandbox-shell * { font-family: var(--ui-font); }
 .sandbox-shell :is(button, input, select, textarea, .step-number, .method-badge-sm, .method-badge-top, .method-badge-lg, .api-option-meta small, .result-status, .route-preview code) { font-family: var(--ui-font); }
-.sandbox-shell .content { width: 100%; max-width: 1540px; margin-inline: auto; padding: 22px 26px; }
-.sandbox-shell .form-panel { padding: 20px; border-radius: 14px; }
+.sandbox-shell .content { width: 100%; max-width: none; margin-inline: 0; padding: 16px 14px; }
+.sandbox-shell .form-panel { padding: 12px; border-radius: 12px; }
 .sandbox-shell .card-heading { margin-bottom: 18px; align-items: center; }
 .sandbox-shell .form-panel > .card-heading:not(:has(.card-title)) { justify-content: flex-end; margin-bottom: 16px; }
 .sandbox-shell .card-title h2 { font-size: 19px; letter-spacing: -.3px; }
@@ -496,19 +496,19 @@ body, button, input, select, textarea, .styled-select-popup, .date-picker-popup 
 .sandbox-shell .help-tip [role="tooltip"] { left: auto; right: 0; white-space: normal; overflow-wrap: anywhere; transform: translateY(4px); }
 .sandbox-shell .help-tip:is(:hover, :focus) [role="tooltip"] { transform: translateY(0); }
 @media (min-width: 1100px) {
-  .import-invoice-grid > :is([data-xml-tag="Ikey"], [data-xml-tag="CusName"], [data-xml-tag="CusAddress"]) { grid-column: span 2; }
+  .import-invoice-grid > [data-xml-tag="CusAddress"] { grid-column: span 2; }
   .import-invoice-grid > [data-xml-tag="AmountInWords"] { grid-column: 1 / -1; }
   .import-invoice-grid:not(:has([data-xml-tag="ExchangeRate"])) > [data-xml-tag="CurrencyUnit"] { grid-column: span 2; }
   .builder-split .import-invoice-grid > [data-xml-tag="CurrencyUnit"] { grid-column: auto; }
 }
 @media (min-width: 641px) and (max-width: 1099px) {
-  .sandbox-shell .content { padding: 24px 20px; }
+  .sandbox-shell .content { padding: 16px 12px; }
   .builder-split .import-content-form .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sandbox-shell .invoice-setup-grid { grid-template-columns: minmax(0, 1fr); }
   .sandbox-shell .invoice-setup-strip { grid-column: 1 / -1; }
 }
 
-@container (max-width: 460px) {
+@container (max-width: 360px) {
   .builder-split .import-content-form .form-grid { grid-template-columns: minmax(0, 1fr); }
   .builder-split .import-invoice-grid > .field { grid-column: auto; }
 }
