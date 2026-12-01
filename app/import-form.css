@@ -199,6 +199,13 @@
 .import-tax-description p, .import-optional p, .import-full-note { margin: 8px 0; color: var(--ui-muted); font-size: 13px; line-height: 1.6; }
 .import-content-form .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .import-content-form .field code { font: inherit; font-weight: 700; }
+.import-input-rule { display: block; color: var(--ui-muted); font-size: 12px; line-height: 1.55; }
+.import-character-count { display: block; margin-top: 3px; text-align: right; font-variant-numeric: tabular-nums; }
+.vat-form-warnings { margin: 12px 0; padding: 12px 14px; border: 1px solid #fbbf24; border-radius: 10px; background: var(--ui-soft); color: var(--ui-text); font-size: 13px; line-height: 1.6; }
+.vat-form-warnings ul { margin: 6px 0 0; padding-left: 20px; }
+.product-api-options { margin: 14px 0; border: 1px solid var(--ui-line); border-radius: 10px; }
+.product-api-options > summary { padding: 12px 14px; color: var(--ui-accent); cursor: pointer; font-size: 13px; font-weight: 700; }
+.product-api-controls { padding: 0 14px 14px; }
 .import-content-form .help-tip { margin-left: 5px; }
 .import-inline-check { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0; color: var(--ui-text); font-size: 14px; line-height: 1.5; }
 .import-inline-check > input { flex-shrink: 0; width: 16px; height: 16px; margin-top: 3px; accent-color: var(--ui-solid); }

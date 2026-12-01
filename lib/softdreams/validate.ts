@@ -94,7 +94,7 @@ export function invoiceIssues(data: InvoiceInput): InvoiceIssue[] {
     if (p.discount > 100) field("discount", "Discount không được vượt 100%.");
     vat(p.vat, p.vatRateOther, path + ".vatRate");
     for (const key of ["totalOverride", "vatAmountOverride", "amountOverride"] as const) numeric(p[key], path + "." + key);
-    const totals = calculateProduct(p);
+    const totals = calculateProduct(p, data.currency);
     if (!Object.values(totals).every(Number.isFinite)) field("amountOverride", "Kết quả tiền không hợp lệ.");
     if ((p.vat === -5) !== (data.vatRate === -5)) field("vat", "CTTC: hóa đơn và tất cả dòng phải cùng -5.");
     if (receipt && !["", "1", "4"].includes(p.feature)) field("feature", "Biên lai chỉ cho Feature trống, 1 hoặc 4.");
@@ -118,7 +118,8 @@ export function invoiceIssues(data: InvoiceInput): InvoiceIssue[] {
 
 export function validateInvoice(value: unknown): InvoiceInput {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Dữ liệu hóa đơn không hợp lệ.");
-  const input = value as Record<string, unknown>;
+  const raw = value as Record<string, unknown>;
+  const input = { ...raw, sendDefaultVatRate: raw.sendDefaultVatRate ?? false, amountInWordsEdited: raw.amountInWordsEdited ?? false } as Record<string, unknown>;
   const clean: Record<string, unknown> = {};
   const validateTypes = (row: Record<string, unknown>, defaults: Record<string, unknown>, label: string) => {
     for (const [key, fallback] of Object.entries(defaults)) {
@@ -132,8 +133,9 @@ export function validateInvoice(value: unknown): InvoiceInput {
   if (!Array.isArray(input.products) || input.products.length > 9999) throw new Error("Danh sách sản phẩm không hợp lệ hoặc vượt 9999 dòng.");
   clean.products = input.products.map((row: unknown) => {
     if (!row || typeof row !== "object") throw new Error("Sản phẩm không hợp lệ.");
-    validateTypes(row as Record<string, unknown>, initialInvoice.products[0], "Product/");
-    return { ...row };
+    const product = { ...row, omitVatRate: (row as Record<string, unknown>).omitVatRate ?? false, omitVatAmount: (row as Record<string, unknown>).omitVatAmount ?? false, omitTotal: (row as Record<string, unknown>).omitTotal ?? false };
+    validateTypes(product, initialInvoice.products[0], "Product/");
+    return product;
   });
   if (!Array.isArray(input.fees) || input.fees.length > 1000) throw new Error("Danh sách phí không hợp lệ.");
   clean.fees = input.fees.map((row: unknown) => {

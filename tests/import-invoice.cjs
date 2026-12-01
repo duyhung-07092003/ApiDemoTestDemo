@@ -19,7 +19,7 @@ function load(file) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const localRequire = (name) => name === "server-only" ? {} : name.startsWith("node:") ? require(name) : load(name.startsWith("@/") ? name.slice(2) + ".ts" : path.resolve(path.dirname(file), name + ".ts"));
-  vm.runInNewContext(code, { module, exports: module.exports, require: localRequire, process: { env: testEnv }, Buffer, URL, Headers, Request, Response, AbortController, performance, setTimeout, clearTimeout, fetch: (...args) => upstreamFetch(...args) }, { filename: file });
+  vm.runInNewContext(code, { module, exports: module.exports, require: localRequire, process: { env: testEnv }, Buffer, URL, Headers, Request, Response, AbortController, structuredClone, performance, setTimeout, clearTimeout, fetch: (...args) => upstreamFetch(...args) }, { filename: file });
   return module.exports;
 }
 async function main() {
@@ -93,6 +93,9 @@ async function main() {
   const invoice = structuredClone(initialInvoice);
   invoice.date = "2026-11-11";
   invoice.buyer = "a]]>b";
+  invoice.vatRate = 0;
+  invoice.products[0].vat = 0;
+  invoice.products[0].price = 1000000;
   let xml = buildInvoice(validateInvoice(invoice));
   assert.ok(xml.includes("<ArisingDate>11/11/2026</ArisingDate>"));
   assert.ok(xml.includes("<VATAmount>0</VATAmount>"));
@@ -103,10 +106,10 @@ async function main() {
   invoice.customerEmails = "a@example.com,b@example.com";
   invoice.passportNo = "P12345";
   xml = buildInvoice(validateInvoice(invoice));
-  assert.ok(xml.includes('<Extra>{&quot;note&quot;:&quot;A &amp; B&quot;,&quot;count&quot;:2}</Extra>'));
+  assert.ok(xml.includes('<Extra>{"note":"A &amp; B","count":2}</Extra>'));
   assert.ok(xml.includes("<PassportNo>P12345</PassportNo>"));
   assert.ok(xml.includes("<CusEmails>a@example.com,b@example.com</CusEmails>"));
-  assert.ok(xml.includes('<Extra>{&quot;item&quot;:&quot;value&quot;}</Extra>'));
+  assert.ok(xml.includes('<Extra>{"item":"value"}</Extra>'));
   invoice.products[0].discountAmount = 100000;
   xml = buildInvoice(validateInvoice(invoice));
   assert.ok(xml.includes("<Total>900000</Total>"));
@@ -130,9 +133,9 @@ async function main() {
     assert.equal(authen, createAuthen("POST", Number(parts[2]), parts[1]));
     const payload = JSON.parse(options.body);
     assert.equal(payload.Pattern, invoice.pattern);
-    assert.equal(payload.Serial, "");
+    assert.equal(payload.Serial, undefined);
     assert.equal(payload.Convert, 0);
-    assert.equal(payload.updateCus, true);
+    assert.equal(payload.updateCus, undefined);
     assert.equal(payload.XmlData, xml);
     return new Response(JSON.stringify({ Status: 4, ErrorCode: 1, Data: { KeyInvoiceMsg: { test: "Lỗi" } } }), { status: 200 });
   };
@@ -182,7 +185,7 @@ async function main() {
   assert.throws(() => validateInvoice(rules), /đặc trưng/);
   rules = fresh(); rules.products[0].amountOverride = "123.45";
   assert.ok(buildInvoice(validateInvoice(rules)).includes("<Amount>123.45</Amount>"));
-  rules = fresh(); rules.products.push({ ...rules.products[0], feature: "3", price: 100000 });
+  rules = fresh(); rules.products[0].price = 1000000; rules.products.push({ ...rules.products[0], feature: "3", price: 100000 });
   assert.ok(buildInvoice(validateInvoice(rules)).includes("<Total>900000</Total>"));
   rules = fresh(); rules.profile = "receipt"; rules.currency = "USD";
   assert.throws(() => validateInvoice(rules), /VND/);
@@ -192,7 +195,7 @@ async function main() {
   assert.ok(buildInvoice(validateInvoice(rules)).includes("<InvoiceFee>"));
   assert.ok(!buildInvoice(rules).includes("<BusinessProdGroupCode>"));
   assert.ok(!buildInvoice(rules).includes("<Gross>"));
-  rules = fresh(); rules.tax = "010 1234567"; rules.pattern = " 1c26ttr ";
+  rules = fresh(); rules.tax = "010 1234567"; rules.address = "Test address"; rules.pattern = " 1c26ttr ";
   assert.equal(validateInvoice(rules).tax, "0101234567");
   assert.equal(validateInvoice(rules).pattern, "1C26TTR");
   rules = fresh(); rules.products[0].feature = "";

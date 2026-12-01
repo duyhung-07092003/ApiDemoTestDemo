@@ -44,8 +44,9 @@ import { buildHtmlInvoiceBatch, toHtmlVatInvoice, htmlFormIssues } from "@/lib/s
 import { recalculateMultiVatProduct, syncMultiVatInvoice } from "@/lib/softdreams/multi-vat";
 import { InvoiceIssuesPopup } from "./invoice-issues-popup";
 import { CompanySimulationSettings } from "./company-simulation-settings";
+import { switchVatForm } from "@/lib/softdreams/vat-form";
 import { applyInvoiceRange } from "@/lib/softdreams/invoice-range";
-import { DOCUMENT_TYPES, SPECIAL_INVOICE_TYPES, filterStripsByStatus, stripDocumentType, stripYear, stripIsInUse, stripStatusLabel, stripKey, stripVatMode, stripFormIssue, stripRangeCounts, type InvoiceStrip, type SetupDocumentType } from "@/lib/softdreams/invoice-strips";
+import { DOCUMENT_TYPES, SPECIAL_INVOICE_TYPES, filterStripsByStatus, stripDocumentType, stripYear, stripIsInUse, stripStatusLabel, stripKey, stripVatMode, templateVatMode, stripFormIssue, stripRangeCounts, type InvoiceStrip, type SetupDocumentType } from "@/lib/softdreams/invoice-strips";
 
 type TemplateId =
   | "invoice"
@@ -77,7 +78,7 @@ type Result = {
   simulated?: boolean;
 } | null;
 
-type RegisteredTemplate = { id?: number; InvPattern?: string; Pattern?: string; NameInvoice?: string; TemplateName?: string; InvoiceName?: string; TempName?: string; Name?: string; InvoiceType?: string | null; ServiceType?: string | null };
+type RegisteredTemplate = { id?: number; InvPattern?: string; Pattern?: string; NameInvoice?: string; TemplateName?: string; InvoiceName?: string; TempName?: string; Name?: string; InvoiceType?: string | null; InvoiceView?: string | null; ServiceType?: string | null };
 
 const templates: {
   id: TemplateId;
@@ -247,7 +248,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
   function setInvoice(update: React.SetStateAction<InvoiceInput>) {
     setInvoices((current) => {
       const updated = typeof update === "function" ? update(current[selectedInvoice]) : update;
-      const next = template === "invoice" ? { ...updated, profile: "tt78", convert: 0, products: invoiceMode === "single" ? updated.products.map((product) => ["2", "3", "4", "5"].includes(product.feature) ? product : ({ ...product, vat: updated.vatRate, vatRateOther: updated.vatRateOther })) : updated.products } : updated;
+      const next = template === "invoice" ? { ...updated, profile: "tt78", convert: 0 } : updated;
       return current.map((row, index) => index === selectedInvoice ? next : {
         ...row, ...Object.fromEntries(SHARED_INVOICE_FIELDS.map((key) => [key, next[key]])),
         ...(next.specialInvoice !== row.specialInvoice ? { products: row.products.map((product) => product.feature === "5" ? { ...product, extra: "" } : product) } : {}),
@@ -289,6 +290,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
   const [showAllPatterns, setShowAllPatterns] = useState(false);
   const [selectedStripKey, setSelectedStripKey] = useState("");
   const [invoiceSetupComplete, setInvoiceSetupComplete] = useState(false);
+  const [vatModeChosen, setVatModeChosen] = useState(false);
   const serialVisible = showSerial || !!invoice.serial.trim();
   const [invoiceModes, setInvoiceModes] = useState<Array<"single" | "multi">>(["single"]);
   const [invoiceListFilter, setInvoiceListFilter] = useState<"all" | "errors" | "valid">("all");
@@ -331,6 +333,11 @@ export function ApiSandbox({ domain }: { domain: string }) {
     if (nextMode) setInvoiceModes((current) => current.map(() => nextMode));
   }, [selectedStripKey]);
   useEffect(() => {
+    if (!selectedStrip || vatModeChosen) return;
+    const preferred = templateVatMode(templateDetail?.InvoiceView ?? registeredTemplate?.InvoiceView) ?? stripVatMode(selectedStrip);
+    if (preferred) setInvoiceModes((current) => current.map(() => preferred));
+  }, [selectedStripKey, templateDetail?.InvoiceView, registeredTemplate?.InvoiceView, vatModeChosen]);
+  useEffect(() => {
     if (!selectedStrip?.pattern) { setTemplateDetail(null); return; }
     const controller = new AbortController();
     setTemplateDetail(null);
@@ -346,13 +353,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
     setInvoiceModes((current) => current.map((value, index) => index === selectedInvoice ? mode : value));
     setInvoices((current) => current.map((row, index) => {
       if (index !== selectedInvoice) return row;
-      if (mode === "multi") {
-        const products = row.products.map((product) => recalculateMultiVatProduct({ ...product, vat: row.vatRate, vatRateOther: row.vatRateOther }, row.currency));
-        return syncMultiVatInvoice(row, products);
-      }
-      const first = row.products[0];
-      if (!first) return row;
-      return { ...row, vatRate: first.vat, vatRateOther: first.vatRateOther, products: row.products.map((product) => ["2", "3", "4", "5"].includes(product.feature) ? product : { ...product, vat: first.vat, vatRateOther: first.vatRateOther }) };
+      return switchVatForm(row, mode);
     }));
   }
   const [focusedXml, setFocusedXml] = useState<XmlSelection | null>(null);
@@ -415,7 +416,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
       if (template !== "invoice") return issue;
       const productVat = issue.field.match(/^products\[(\d+)\]\.(vatRate|vatRateOther)$/);
       if (!productVat) return issue;
-      if ((invoiceModes[index] ?? "single") === "single") return { ...issue, field: productVat[2] === "vatRate" ? "vatRate" : "vatRateOther" };
+      if ((invoiceModes[index] ?? "single") === "single" && !invoices[index].products[Number(productVat[1])]?.feature) return { ...issue, field: productVat[2] === "vatRate" ? "vatRate" : "vatRateOther" };
       return { ...issue, field: `products[${productVat[1]}].${productVat[2] === "vatRate" ? "vat" : "vatRateOther"}` };
     });
     if (template === "invoice") issues.push(...htmlFormIssues(invoices[index], invoiceModes[index] ?? "single"));
@@ -1116,10 +1117,11 @@ export function ApiSandbox({ domain }: { domain: string }) {
                       complete={invoiceSetupComplete}
                       onDocumentTypeChange={(next) => { setSetupDocumentType(next); setSetupRangeType(""); setSelectedStripKey(""); setInvoiceSetupComplete(false); }}
                       onRangeTypeChange={(next) => { setSetupRangeType(next); setSelectedStripKey(""); setInvoiceSetupComplete(false); }}
-                      onStripChange={(next) => { setSelectedStripKey(next); setInvoiceSetupComplete(false); }}
-                      onModeChange={(next) => { if (next !== invoiceMode) { setInvoiceMode(next); setInvoiceSetupComplete(false); } }}
+                      onStripChange={(next) => { setTemplateDetail(null); setVatModeChosen(false); setSelectedStripKey(next); setInvoiceSetupComplete(false); }}
+                      onModeChange={(next) => { setVatModeChosen(true); if (next !== invoiceMode) { setInvoiceMode(next); setInvoiceSetupComplete(false); } }}
                       onContinue={() => {
                         if (!selectedStrip || !setupDocumentType || !setupRangeType || stripFormIssue(selectedStrip)) return;
+                        setVatModeChosen(true);
                         setInvoiceSetupComplete(true);
                         requestAnimationFrame(() => document.getElementById("invoice-editor")?.scrollIntoView({ behavior: "smooth", block: "start" }));
                       }}
@@ -2081,6 +2083,7 @@ function InvoiceSetupWizard({
   const rangeOptions = SPECIAL_INVOICE_TYPES.map((option) => ({ ...option, label: loading || error ? option.label : `${option.label} · ${rangeCounts[option.value] ?? 0} dải` }));
   const formIssue = selectedStrip ? stripFormIssue(selectedStrip) : null;
   const taxMode = selectedStrip ? stripVatMode(selectedStrip) : null;
+  const viewMode = templateVatMode(templateDetail?.InvoiceView ?? registeredTemplate?.InvoiceView);
   return <section className="invoice-setup-wizard" aria-label="Chọn dải hóa đơn trước khi nhập">
     <div className="invoice-setup-heading"><span className="invoice-setup-heading-icon"><Settings size={21} aria-hidden="true" /></span><div><span className="eyebrow">Bước 01 · Thiết lập trước khi nhập</span><h3>Thiết lập hóa đơn của bạn</h3><p>Chọn dải phát hành và kiểu mẫu thuế để bắt đầu nhập liệu.</p></div><span className="invoice-setup-badge">{complete ? <><Check size={13} /> Đã thiết lập</> : "Bắt đầu tại đây"}</span></div>
     <div className="invoice-setup-grid">
@@ -2099,8 +2102,9 @@ function InvoiceSetupWizard({
       <InvoiceStripDetails strip={selectedStrip} />
     </>}
     {formIssue && <p className="invoice-setup-status is-error" role="status">{formIssue}</p>}
-    <div className="invoice-setup-tax"><div className="invoice-setup-tax-heading"><strong><b className="invoice-setup-step">4</b> Kiểu mẫu thuế của dải</strong><span>Được xác định theo invoiceType do API trả về.</span></div><div className="invoice-setup-tax-options" role="group" aria-label="Kiểu mẫu thuế của dải">{(["single", "multi"] as const).map((value) => <button key={value} type="button" className="invoice-setup-tax-option" disabled={!selectedStrip || taxMode !== value} aria-pressed={!!taxMode && mode === value} onClick={() => onModeChange(value)}><span className="invoice-setup-radio">{!!taxMode && mode === value && <span />}</span><span><strong>{value === "single" ? "Một thuế suất" : "Nhiều thuế suất"}</strong><small>{value === "single" ? "Dùng chung cho toàn bộ hóa đơn" : "Áp dụng riêng cho từng dòng hàng"}</small></span></button>)}</div></div>
-    <p className="invoice-setup-status">{selectedStrip ? taxMode ? `API xác định mẫu ${taxMode === "single" ? "một" : "nhiều"} thuế suất cho dải đã chọn.` : "API không phân loại thuế suất cho dải này (invoiceType = null)." : "Chọn dải để xác định mẫu thuế suất từ API."}</p>
+    <div className="invoice-setup-tax"><div className="invoice-setup-tax-heading"><strong><b className="invoice-setup-step">4</b> Chọn kiểu mẫu thuế</strong><span>Chọn cách nhập và gửi XML. API importInvoice không cưỡng chế kiểu mẫu.</span></div><div className="invoice-setup-tax-options" role="group" aria-label="Chọn kiểu mẫu thuế">{(["single", "multi"] as const).map((value) => <button key={value} type="button" className="invoice-setup-tax-option" disabled={!selectedStrip || !!formIssue} aria-pressed={!!selectedStrip && mode === value} onClick={() => onModeChange(value)}><span className="invoice-setup-radio">{!!selectedStrip && mode === value && <span />}</span><span><strong>{value === "single" ? "Một thuế suất" : "Nhiều thuế suất"}</strong><small>{value === "single" ? "Thuế suất chung; dòng có Feature khai riêng" : "Thuế suất và tiền thuế riêng theo từng dòng"}</small></span></button>)}</div></div>
+    {selectedStrip && <p className="invoice-setup-status">InvoiceView: {templateDetail?.InvoiceView ?? registeredTemplate?.InvoiceView ?? "chưa đọc được"} · getStripsInfo.invoiceType: {selectedStrip.invoiceType ?? "null"}. API tạo bản nháp theo XML bạn gửi.</p>}
+    {selectedStrip && ((viewMode && taxMode && viewMode !== taxMode) || (viewMode && viewMode !== mode) || (!viewMode && taxMode && taxMode !== mode)) && <p className="vat-form-warnings" role="status">Thông tin mẫu web, cờ phân loại dải hoặc kiểu bạn chọn đang khác nhau. API có thể vẫn nhận nhưng web và báo cáo có thể hiển thị khác; đây là cảnh báo, không chặn gửi.</p>}
     <div className="invoice-setup-footer"><span>{formIssue ? "Dải này cần biểu mẫu nhập phù hợp." : selectedStrip ? "Đã sẵn sàng mở biểu mẫu nhập liệu." : "Chọn đủ thông tin để tiếp tục."}</span><button type="button" className="send-button invoice-setup-continue" disabled={!documentType || !rangeType || !selectedStrip || loading || !!formIssue} onClick={onContinue}>{complete ? "Tiếp tục nhập hóa đơn" : "Tiếp tục: mở form nhập mới"}<ArrowUpRight size={16} aria-hidden="true" /></button></div>
   </section>;
 }

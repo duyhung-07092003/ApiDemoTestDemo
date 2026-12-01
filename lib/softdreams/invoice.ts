@@ -40,6 +40,8 @@ export const initialInvoice = {
   date: new Date().toISOString().slice(0, 10),
   currency: "VND",
   vatRate: 10,
+  sendDefaultVatRate: false,
+  amountInWordsEdited: false,
   discountAmount: 0,
   amountInWords: "Một trăm mười nghìn đồng chẵn",
   extra: "",
@@ -62,6 +64,9 @@ export const initialInvoice = {
       quantity: 1,
       price: 100000,
       vat: 10,
+      omitVatRate: false,
+      omitVatAmount: false,
+      omitTotal: false,
       discountAmount: 0,
       extra: "",
       vatRateOther: "",
@@ -82,19 +87,21 @@ export const VAT_RATES = [
 ] as const;
 export const FEATURES = [["1", "Hàng hóa, dịch vụ"], ["2", "Khuyến mại"], ["3", "Chiết khấu thương mại"], ["4", "Ghi chú, diễn giải"], ["5", "Hàng hóa đặc trưng"]] as const;
 
-export function calculateProduct(p: typeof initialInvoice.products[number]) {
+export function calculateProduct(p: typeof initialInvoice.products[number], currency = "VND") {
   const total = p.totalOverride === "" ? p.quantity * p.price - p.discountAmount : Number(p.totalOverride);
   const rate = p.vat === -3 ? Number(p.vatRateOther) : Math.max(0, p.vat);
-  const vatAmount = p.vatAmountOverride === "" ? Math.round(total * rate) / 100 : Number(p.vatAmountOverride);
+  const factor = currency === "VND" ? 1 : 100;
+  const vatAmount = p.vatAmountOverride === "" ? Math.round((total * rate / 100 + Number.EPSILON) * factor) / factor : Number(p.vatAmountOverride);
   const amount = p.amountOverride === "" ? total + vatAmount : Number(p.amountOverride);
   return { total, vatAmount, amount };
 }
 
 export function calculateInvoice(data: typeof initialInvoice) {
   const sums = data.products.reduce((sum, p) => {
-    const values = calculateProduct(p);
-    const sign = p.feature === "3" ? -1 : 1;
-    if (p.feature === "2" || p.feature === "4") return sum;
+    const values = calculateProduct(p, data.currency);
+    const feature = p.feature || (values.amount < 0 ? "3" : values.amount === 0 ? "4" : "1");
+    const sign = feature === "3" ? -1 : 1;
+    if (feature === "2" || feature === "4") return sum;
     return { total: sum.total + (sign < 0 ? -Math.abs(values.total) : values.total),
       vat: sum.vat + (sign < 0 ? -Math.abs(values.vatAmount) : values.vatAmount),
       amount: sum.amount + (sign < 0 ? -Math.abs(values.amount) : values.amount) };
@@ -124,7 +131,7 @@ export function buildInvoiceEntry(data: typeof initialInvoice) {
 
   const products = data.products.map((p, i) => {
     const rate = Number(p.vat);
-    return { ...p, no: i + 1, rate, ...calculateProduct(p) };
+    return { ...p, no: i + 1, rate, ...calculateProduct(p, data.currency) };
   });
 
   const { total, vat, amount } = calculateInvoice(data);

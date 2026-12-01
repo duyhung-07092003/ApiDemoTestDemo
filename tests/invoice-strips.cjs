@@ -9,11 +9,11 @@ const code = ts.transpileModule(fs.readFileSync("lib/softdreams/invoice-strips.t
 vm.runInNewContext(code, { module: moduleData, exports: moduleData.exports });
 const {
   stripDocumentType, stripYear, stripIsInUse, stripStatusLabel, stripVatMode,
-  stripKey, stripFormIssue, stripRangeCounts, filterStripsByStatus, SPECIAL_INVOICE_TYPES,
+  stripKey, stripFormIssue, stripRangeCounts, filterStripsByStatus, templateVatMode, SPECIAL_INVOICE_TYPES,
 } = moduleData.exports;
 
 const strip = {
-  pattern: "2C25TAA", serial: "", status: 2, invoiceType: 0, specialInvoice: 0,
+  pattern: "1C25TAA", serial: "", status: 2, invoiceType: 0, specialInvoice: 0,
   registerID: 10, publishID: 20, fromNo: 1, toNo: 100, currentNo: 100,
   currentUsed: 100, quantity: 100, startDate: "2025-01-01T00:00:00",
   isCashRegisterInv: null, cashRegisterTaxAuthorityCode: "   ", userNames: null,
@@ -37,7 +37,11 @@ assert.equal(stripVatMode({ invoiceType: 0 }), "single");
 assert.equal(stripVatMode({ invoiceType: 1 }), "multi");
 assert.equal(stripFormIssue(strip), null);
 assert.ok(stripFormIssue({ ...strip, pattern: "03/TNCN", invoiceType: null }));
-assert.ok(stripFormIssue({ ...strip, invoiceType: null }));
+assert.equal(stripFormIssue({ ...strip, invoiceType: null }), null);
+assert.equal(templateVatMode("SingleVAT78"), "single");
+assert.equal(templateVatMode("MultiVATBasic78_pos"), "multi");
+assert.equal(templateVatMode("MultiVatFull78_exchangerate"), "multi");
+assert.equal(templateVatMode(null), null);
 assert.match(stripFormIssue({ ...strip, specialInvoice: 4 }), /Extra/);
 assert.notEqual(stripKey(strip), stripKey({ ...strip, publishID: 21 }));
 assert.notEqual(stripKey(strip), stripKey({ ...strip, fromNo: 101, toNo: 200 }));

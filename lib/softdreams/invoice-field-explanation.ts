@@ -10,7 +10,7 @@ const feeKeys: Record<string, keyof InvoiceInput["fees"][number]> = { Name: "nam
 export function invoiceFieldExplanation(value: InvoiceInput, selection: XmlSelection) {
   const totals = calculateInvoice(value);
   const product = selection.scope === "product" ? value.products[selection.index ?? -1] : undefined;
-  const amounts = product ? calculateProduct(product) : null;
+  const amounts = product ? calculateProduct(product, value.currency) : null;
   const field = selection.tag;
   let actual: string | number | undefined;
   let expected: number | undefined;
@@ -21,7 +21,7 @@ export function invoiceFieldExplanation(value: InvoiceInput, selection: XmlSelec
     else if (field === "VATAmount") { actual = amounts.vatAmount; expected = Math.round(amounts.total * (product.vat === -3 ? Number(product.vatRateOther) : Math.max(0, product.vat))) / 100; formula = "Gợi ý: VATAmount = Total × thuế suất ÷ 100"; note = "Form gửi rõ tiền thuế hiển thị. Nhánh tự tính tại API yêu cầu dòng kế thừa thuế suất, không gửi Feature và không gửi VATAmount."; }
     else if (field === "Amount") { actual = amounts.amount; expected = amounts.total + amounts.vatAmount; formula = "Gợi ý: Amount = Total + VATAmount của dòng"; }
     else if (field === "No") { actual = (selection.index ?? 0) + 1; formula = "Tự đánh số theo vị trí sản phẩm trong hóa đơn."; }
-    else if (productKeys[field]) actual = product[productKeys[field]];
+    else if (productKeys[field]) { const raw = product[productKeys[field]]; actual = typeof raw === "boolean" ? String(raw) : raw; }
   } else if (selection.scope === "fee") {
     const fee = value.fees[selection.index ?? -1];
     const key = feeKeys[field];

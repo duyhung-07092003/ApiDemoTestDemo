@@ -72,9 +72,15 @@ export function stripVatMode(strip: Pick<InvoiceStrip, "invoiceType">): "single"
   return strip.invoiceType === 0 ? "single" : strip.invoiceType === 1 ? "multi" : null;
 }
 
+export function templateVatMode(view?: string | null): "single" | "multi" | null {
+  if (/^SingleVAT78/i.test(view ?? "")) return "single";
+  if (/^MultiVAT(?:Basic|Full)78/i.test(view ?? "")) return "multi";
+  return null;
+}
+
 export function stripFormIssue(strip: InvoiceStrip): string | null {
   if (stripDocumentType(strip) !== "invoice") return "Dải này cần biểu mẫu riêng cho biên lai, chứng từ TNCN hoặc phiếu xuất kho. Form nhập hiện tại chỉ hỗ trợ hóa đơn TT78.";
-  if (!stripVatMode(strip)) return "API chưa phân loại thuế suất cho dải này; chưa thể mở form hóa đơn một hoặc nhiều thuế suất.";
+  if (!strip.pattern.trim().startsWith("1")) return "Form hiện tại dành cho hóa đơn GTGT TT78 có Pattern bắt đầu bằng 1. Dải này cần biểu mẫu phù hợp với loại hóa đơn.";
   if (strip.specialInvoice === 4) return "Dải hàng hóa phải đăng ký quyền sử dụng / sở hữu đã được nhận diện. Cần bổ sung cấu trúc Extra của nhóm 4 trước khi mở form nhập.";
   if (![0, 1, 2, 3].includes(strip.specialInvoice)) return "Form chưa hỗ trợ nhóm hàng hóa đặc trưng của dải này.";
   return null;
