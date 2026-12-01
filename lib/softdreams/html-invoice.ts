@@ -1,6 +1,7 @@
 import { calculateInvoice, calculateProduct, type InvoiceInput } from "./invoice";
 import { effectiveVatProduct } from "./vat-form";
 import { isFinancialLeaseInvoice } from "./multi-vat";
+import { vat8SnapshotWarning } from "./vat8-snapshot";
 
 export type InvoiceVatMode = "single" | "multi";
 export function htmlFormIssues(value: InvoiceInput, mode: InvoiceVatMode = "single") {
@@ -8,17 +9,12 @@ export function htmlFormIssues(value: InvoiceInput, mode: InvoiceVatMode = "sing
   if (mode === "multi" && !value.sendDefaultVatRate) value.products.forEach((product, index) => {
     if (!product.feature && product.omitVatRate) issues.push({ field: `products[${index}].vat`, message: "Không có VATRate ở cả hóa đơn và dòng không Feature: API có thể trả 500. Khai thuế suất dòng hoặc bật VATRate mặc định." });
   });
-  if (value.specialInvoice === "1") value.products.forEach((product, index) => {
-    if (product.feature !== "5") return;
-    try {
-      const extra = JSON.parse(product.extra);
-      if (extra && typeof extra === "object" && !Array.isArray(extra) && !["LTSan", "TTTSan", "XXu"].some((key) => Object.hasOwn(extra, key))) issues.push({ field: `products[${index}].extra`, message: "Mẫu HTML mua bán xe yêu cầu LTSan, TTTSan và XXu. Nhập các trường có dấu * trong Extra." });
-    } catch { /* The shared validator reports malformed or missing Extra. */ }
-  });
   return issues;
 }
 export function htmlFormWarnings(value: InvoiceInput, mode: InvoiceVatMode) {
   const warnings: Array<{ field: string; message: string }> = [];
+  const vat8 = vat8SnapshotWarning(value.pattern, value.date, [value.vatRate, ...value.products.map(product => effectiveVatProduct(value, product, mode).vat), ...value.fees.flatMap(fee => [Number(fee.vatRate), Number(fee.feeRate)])]);
+  if (vat8) warnings.push({ field: "date", message: vat8 });
   const totals = calculateInvoice(value);
   if (Math.abs(totals.amount - totals.total - totals.vat) > 0.01) warnings.push({ field: "amountOverride", message: "Amount khác Total + VATAmount. API nhận theo XML; sandbox không chặn chỉ vì phép cộng lệch." });
   const sums = calculateInvoice({ ...value, totalOverride: "", vatAmountOverride: "", amountOverride: "" });

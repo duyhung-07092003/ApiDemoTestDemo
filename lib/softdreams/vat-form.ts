@@ -15,7 +15,7 @@ export function effectiveVatProduct(value: InvoiceInput, product: Product, mode:
   const resolved = { ...product, vat, vatRateOther: other,
     ...(totalFallback ? { totalOverride: String(calculateProduct(product, value.currency).amount) } : product.omitTotal ? { totalOverride: "0" } : {}),
   };
-  if (!product.omitVatAmount) return resolved;
+  if (!product.omitVatAmount && (product.vatAmountOverride === "" || Number(product.vatAmountOverride) !== 0)) return resolved;
   const amounts = calculateProduct(resolved, value.currency);
   // API only auto-calculates tax for inherited positive invoice VAT, with no Feature.
   const tax = inherits && hasDefault && value.vatRate > 0

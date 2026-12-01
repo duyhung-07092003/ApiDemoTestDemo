@@ -1,4 +1,8 @@
 import { xmlFormIssues } from "./xml-form-rules";
+import { isApiNumber } from "./api-number";
+import { amountInWordsVnd } from "./amount-in-words";
+import { vat8SnapshotWarning } from "./vat8-snapshot";
+import { roundInvoiceMoney } from "./multi-vat";
 export type XmlIssue = { level: "error" | "warning"; path: string; message: string; suggestion: string };
 export type XmlOptions = { household: boolean; businessCustomer: boolean; specialGoods: boolean; api?: string; profile?: string; specialInvoice?: string; pattern?: string; serial?: string; vatMode?: "single" | "multi" };
 export type XmlReport = { issues: XmlIssue[]; invoices: number; formatted: string; normalizedXml?: string; extractedFromRequest?: boolean };
@@ -7,6 +11,7 @@ const text = (node: Element, name: string) => children(node, name)[0]?.textConte
 const invoiceTags = new Set(("Ikey Fkey InvNo LocationCode LocationName LocationAddress StoreCode StoreName CusCode Buyer CusName CusEmails Email EmailCC CusAddress CusBankName CusBankNo CusPhone CusTaxCode CusIdentification PassportNo ProvinceCode ProvinceName CommuneCode CommuneName PaymentMethod ArisingDate ExchangeRate CurrencyUnit Extra Products Total VATRate VATRateOther VATAmount Amount Discount DiscountAmount AmountInWords ListAttachNum ListAttachDate GrossValue GrossValue0 GrossValue5 GrossValue8 GrossValue10 GrossValueNDeclared GrossValueContractor VatAmount0 VatAmount5 VatAmount8 VatAmount10 VatAmountNDeclared VatAmountContractor Amount0 Amount5 Amount8 Amount10 AmountNDeclared AmountOther GrossCTTC VatAmountCTTC AmountCTTC").split(" "));
 const productTags = new Set("Code No Feature IsSum ProdName ProdUnit ProdQuantity ProdPrice Discount DiscountAmount Total VATRate VATRateOther VATAmount Amount Extra".split(" "));
 for (const name of "PaymentType PaymentStatus BudgetaryRelationshipCode TaxFreeDeductions ComAddress TaxAuthorityCode Note ProfileCode PayOrderOrgTaxCode PayOrderOrgName PayOrderOrgAddress InvoiceFees VatAmountNoVAT AmountNoVAT GrossKTPVDC VatAmountKTPVDC AmountKTPVDC GrossKTGTT VatAmountKTGTT AmountKTGTT".split(" ")) invoiceTags.add(name);
+for (const name of ["StoreAddress", "VATAmountKTPVDC", "VATAmountKTGTT"]) invoiceTags.add(name);
 
 // Không dùng regex để phân tích XML; DOMParser kiểm tra cú pháp trước khi chạy nghiệp vụ.
 export function validateXmlDocument(document: Document, options: XmlOptions): XmlReport {
@@ -36,7 +41,7 @@ export function validateXmlDocument(document: Document, options: XmlOptions): Xm
   const number = (node: Element, name: string, path: string, mandatory = true) => {
     const value = text(node, name);
     if (!value && !mandatory) return undefined;
-    if (!value || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value) || !Number.isFinite(Number(value))) {
+    if (!value || !isApiNumber(value)) {
       error(path + "/" + name, "Cần giá trị số hợp lệ.", "Dùng dấu chấm thập phân, không dùng dấu phân cách hàng nghìn.");
       return undefined;
     }
@@ -77,6 +82,35 @@ export function validateXmlDocument(document: Document, options: XmlOptions): Xm
     invoices.forEach((invoice) => {
       count++;
       inspect(invoice, invoiceTags, path);
+      const integer = (node: Element, name: string, nodePath: string) => {
+        const raw = text(node, name);
+        if (raw && (!/^[+-]?\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)))) error(nodePath + "/" + name, name + " phải là số nguyên.", "Nhập số nguyên, không dùng số thập phân hoặc dạng mũ.");
+      };
+      integer(invoice, "InvNo", path);
+      if (children(invoice, "VATAmount").length && !text(invoice, "VATAmount")) number(invoice, "VATAmount", path);
+      for (const name of ["Discount", "DiscountAmount", "TaxFreeDeductions"]) number(invoice, name, path, false);
+      const grossGroups = [
+        ["GrossValue", "VatAmountNoVAT", "AmountNoVAT"],
+        ...["0", "5", "8", "10", "NDeclared"].map(suffix => ["GrossValue" + suffix, "VatAmount" + suffix, "Amount" + suffix]),
+        ["GrossValueContractor", "VatAmountContractor", "AmountOther"],
+        ["GrossCTTC", "VatAmountCTTC", "AmountCTTC"],
+        ["GrossKTPVDC", "VATAmountKTPVDC", "AmountKTPVDC"],
+        ["GrossKTGTT", "VATAmountKTGTT", "AmountKTGTT"],
+      ];
+      for (const group of grossGroups) {
+        const present = group.filter(name => children(invoice, name).length);
+        if (!present.length) continue;
+        if (present.length < group.length) warn(path + "/" + group[0], "Bộ Gross chưa đủ ba thẻ; API bỏ cả nhóm.", "Khuyến nghị bỏ bộ Gross để hệ thống tự tính từ các dòng.");
+        else group.forEach(name => number(invoice, name, path));
+      }
+      const feeContainers = children(invoice, "InvoiceFees");
+      if (feeContainers[0]) for (const [i, fee] of Array.from(feeContainers[0].children).entries()) {
+        const fp = path + "/InvoiceFees/InvoiceFee[" + (i + 1) + "]";
+        if (fee.tagName !== "InvoiceFee") error(fp, "InvoiceFees chỉ chứa InvoiceFee.", "Đặt mỗi lệ phí trong một thẻ InvoiceFee.");
+        inspect(fee, new Set(["Name", "Amount", "FeeRate", "VATRate", "VATRateOther", "VATAmount", "TotalCharge"]), fp);
+        required(fee, "Name", fp); number(fee, "Amount", fp);
+        for (const name of ["FeeRate", "VATRate", "VATRateOther", "VATAmount", "TotalCharge"]) number(fee, name, fp, false);
+      }
       issues.push(...xmlFormIssues(invoice, wrapper, options, path));
       if (!text(invoice, "Ikey") && !text(wrapper, "key")) required(invoice, "Ikey", path);
       required(invoice, "PaymentMethod", path);
@@ -88,7 +122,6 @@ export function validateXmlDocument(document: Document, options: XmlOptions): Xm
       date(invoice, "ListAttachDate", path);
       if (options.household) for (const name of ["LocationCode", "LocationName", "LocationAddress"]) required(invoice, name, path);
       if (options.businessCustomer) required(invoice, "CusTaxCode", path);
-      if (options.specialGoods) for (const name of ["CusName", "CusAddress", "CusPhone", "CusTaxCode", "ProvinceCode", "ProvinceName", "CommuneCode", "CommuneName"]) required(invoice, name, path);
       if (options.profile !== "receipt") {
         required(invoice, "CurrencyUnit", path);
         required(invoice, "AmountInWords", path);
@@ -124,10 +157,19 @@ export function validateXmlDocument(document: Document, options: XmlOptions): Xm
       if (!products.length) error(path + "/Products", "Không có dòng Product.", "Bổ sung <Products><Product>...</Product></Products>.");
       if (containers[0]) for (const child of Array.from(containers[0].children)) if (child.tagName !== "Product") error(path + "/Products/" + child.tagName, "Thẻ con của Products phải là Product.", "Đổi tên hoặc chuyển thẻ về đúng vị trí.");
       let sumTotal = 0, sumVat = 0, sumAmount = 0, canSum = true;
+      const sumsByRate = new Map<number | undefined, { total: number; vat: number; amount: number }>();
       const effectiveRates: Array<number | undefined> = [];
       products.forEach((product, i) => {
         const pp = path + "/Products/Product[" + (i + 1) + "]";
         inspect(product, productTags, pp);
+        integer(product, "No", pp);
+        const no = text(product, "No");
+        if (no && (Number(no) < 0 || Number(no) > 9999)) error(pp + "/No", "No phải từ 0 đến 9999.", "Đánh số thứ tự dòng trong khoảng 0–9999.");
+        if (!no && text(product, "Extra")) {
+          try { JSON.parse(text(product, "Extra")); }
+          catch { error(pp + "/Extra", "HTTP 500: Extra không phải JSON khi dòng không có No.", "Gửi No hoặc sửa Extra thành JSON hợp lệ để API đọc Pos."); }
+        }
+        if (!text(product, "Feature")) warn(pp + "/Feature", "Theo tài liệu tích hợp nên gửi Feature; API thực tế tự suy từ Amount khi không gửi.", "Khai Feature nếu cần xác định rõ tính chất dòng.");
         required(product, "ProdName", pp);
         const total = number(product, "Total", pp, false);
         const vat = number(product, "VATAmount", pp, false);
@@ -142,40 +184,58 @@ export function validateXmlDocument(document: Document, options: XmlOptions): Xm
         else if (!ownRateText && invoiceVat === -3 && !feature) checkVat(product, pp, inheritedVat);
         if (rate !== undefined && !Number.isInteger(rate)) error(pp + "/VATRate", "VATRate dòng phải là số nguyên.", "Dùng mã -7,-6,-5,-3,-2,-1,0,5,8,10.");
         if (feature && !["1", "2", "3", "4", "5"].includes(feature)) error(pp + "/Feature", "Feature không hợp lệ.", "Chọn 1–5 hoặc bỏ thẻ để API tự suy.");
-        if (vatMode === "multi" && !ownRateText) {
-          if (feature) warn(pp + "/VATRate", "Mẫu nhiều thuế: dòng có Feature nhưng thiếu VATRate sẽ được API xử lý là 0%, không kế thừa thuế hóa đơn.", "Gửi VATRate riêng trên từng Product để đúng nhóm thuế.");
-          else if (invoiceVat !== undefined) warn(pp + "/VATRate", "Mẫu nhiều thuế: dòng đang kế thừa VATRate cấp hóa đơn.", "Nên gửi VATRate riêng trên từng Product để thể hiện đúng thuế suất của dòng.");
+        if (!ownRateText) {
+          if (feature) warn(pp + "/VATRate", "Dòng có Feature nhưng thiếu VATRate: API dùng 0%, không kế thừa thuế hóa đơn.", "Gửi VATRate riêng trên từng Product để đúng nhóm thuế.");
+          else if (vatMode === "multi" && invoiceVat !== undefined) warn(pp + "/VATRate", "Mẫu nhiều thuế: dòng đang kế thừa VATRate cấp hóa đơn.", "Nên gửi VATRate riêng trên từng Product để thể hiện đúng thuế suất của dòng.");
         }
-        if (!text(product, "VATAmount") && (ownRateText || feature)) warn(pp + "/VATAmount", "API không tự tính VATAmount cho dòng này; thiếu thẻ sẽ lưu tiền thuế bằng 0.", "Gửi VATAmount của dòng, kể cả khi giá trị bằng 0.");
+        if ((vat ?? 0) === 0 && (rate ?? 0) > 0 && (ownRateText || feature)) warn(pp + "/VATAmount", "API không tự tính VATAmount cho dòng này; trống hoặc 0 sẽ lưu tiền thuế bằng 0.", "Gửi VATAmount của dòng theo chứng từ.");
         const discountPercent = number(product, "Discount", pp, false);
         if (discountPercent !== undefined && discountPercent > 100) error(pp + "/Discount", "Discount vượt 100%, có thể gây lỗi lưu 500.", "Giảm tỷ lệ chiết khấu xuống tối đa 100%.");
         const quantity = number(product, "ProdQuantity", pp, false);
         const price = number(product, "ProdPrice", pp, false);
         const discount = number(product, "DiscountAmount", pp, false);
         extra(product, pp);
-        // Chỉ tính đối chiếu dòng hàng thông thường; chưa suy diễn quy tắc các Feature đặc biệt.
-        if (text(product, "Feature") === "1") {
+        if (feature === "1") {
           compare(pp + "/Total", total, quantity !== undefined && price !== undefined ? quantity * price - (discount ?? 0) : undefined, "Total lệch số lượng × đơn giá − chiết khấu");
           compare(pp + "/Amount", amount, total !== undefined && vat !== undefined ? total + vat : undefined, "Amount lệch Total + VATAmount");
           if (rate !== undefined && [0, 5, 8, 10].includes(rate)) compare(pp + "/VATAmount", vat, total !== undefined ? total * rate / 100 : undefined, "Tiền thuế lệch đối chiếu");
-        } else {
-          canSum = false;
-          warn(pp + "/Feature", "Chưa đối chiếu phép tính của dòng Feature này.", "Kiểm tra loại dòng theo phụ lục V.11, đặc biệt dòng chiết khấu/ghi chú.");
         }
-        if (total === undefined || vat === undefined || amount === undefined) canSum = false;
-        sumTotal += total ?? 0; sumVat += vat ?? 0; sumAmount += amount ?? 0;
+        const effectiveFeature = feature || ((amount ?? 0) < 0 ? "3" : amount === 0 ? "4" : "1");
+        const effectiveTotal = !feature && (total ?? 0) === 0 ? amount : total ?? 0;
+        const effectiveVat = !feature && !ownRateText && (vat ?? 0) === 0 && (invoiceVat ?? 0) > 0 ? (effectiveTotal ?? 0) * invoiceVat! / 100 : vat ?? 0;
+        if (!feature && (total ?? 0) === 0 && amount !== undefined) warn(pp + "/Total", "Không gửi Total hoặc Total bằng 0: API lấy Total = Amount = " + amount + ".", "Đối chiếu giá trị tiền hàng trước khi gửi.");
+        if (amount === undefined || effectiveTotal === undefined) canSum = false;
+        if (effectiveFeature !== "2" && effectiveFeature !== "4") {
+          const signed = (value: number) => effectiveFeature === "3" ? -Math.abs(value) : value;
+          const group = sumsByRate.get(rate) ?? { total: 0, vat: 0, amount: 0 };
+          group.total += signed(effectiveTotal ?? 0); group.vat += signed(effectiveVat); group.amount += signed(amount ?? 0);
+          sumsByRate.set(rate, group);
+        }
       });
       if (vatMode === "single") {
         if (!invoiceVatText) warn(path + "/VATRate", "Mẫu một thuế nên khai VATRate cấp hóa đơn làm thuế suất chung.", "Bổ sung VATRate ở Invoice; các dòng không khai VATRate sẽ kế thừa giá trị này.");
         if (invoiceVat !== undefined && effectiveRates.some((rate) => rate !== undefined && rate !== invoiceVat)) warn(path + "/Products", "Có dòng hàng dùng thuế suất khác VATRate chung của hóa đơn.", "API có thể vẫn nhận nhưng không còn đúng cách tích hợp mẫu một thuế suất; đồng nhất VATRate các dòng hoặc chọn mẫu nhiều thuế.");
-      } else {
-        if (options.pattern?.trim() && !options.pattern.trim().startsWith("1")) error("/Request/Pattern", "Mẫu nhiều thuế TT78 cần Pattern bắt đầu bằng 1.", "Chọn đúng Pattern của dải hóa đơn GTGT nhiều thuế.");
       }
       const hasFinancialLease = invoiceVat === -5 || effectiveRates.includes(-5);
+      const feeRates = (feeContainers[0] ? children(feeContainers[0], "InvoiceFee") : []).flatMap(fee => [text(fee, "VATRate"), text(fee, "FeeRate")].filter(Boolean).map(Number));
+      const vat8Warning = vat8SnapshotWarning(options.pattern ?? "", text(invoice, "ArisingDate").replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, "$3-$2-$1"), [invoiceVat, ...effectiveRates, ...feeRates].filter((rate): rate is number => rate !== undefined));
+      if (vat8Warning) warn(path + "/ArisingDate", vat8Warning, "Xác minh cấu hình công ty trước khi gửi thật; đây là cảnh báo theo snapshot, không phải kết luận từ server.");
       if (hasFinancialLease && (invoiceVat !== -5 || effectiveRates.some((rate) => rate !== -5))) error(path + "/VATRate", "Hóa đơn cho thuê tài chính không được trộn thuế suất -5 với thuế suất khác.", "Gửi VATRate=-5 ở hóa đơn và bảo đảm tất cả Product cùng thuế suất -5.");
       const total = number(invoice, "Total", path);
+      for (const group of sumsByRate.values()) {
+        sumTotal += roundInvoiceMoney(group.total, text(invoice, "CurrencyUnit"));
+        sumVat += roundInvoiceMoney(group.vat, text(invoice, "CurrencyUnit"));
+        sumAmount += roundInvoiceMoney(group.amount, text(invoice, "CurrencyUnit"));
+      }
       const vat = number(invoice, "VATAmount", path, false);
       const amount = number(invoice, "Amount", path);
+      compare(path + "/Amount", amount, total !== undefined ? total + (vat ?? 0) : undefined, "Amount lệch Total + VATAmount");
+      if (text(invoice, "CurrencyUnit") === "VND" && amount !== undefined && text(invoice, "AmountInWords")) {
+        try {
+          const words = amountInWordsVnd(amount);
+          if (text(invoice, "AmountInWords").replace(/[.\s]+$/g, "").toLocaleLowerCase("vi") !== words.toLocaleLowerCase("vi")) warn(path + "/AmountInWords", "AmountInWords chưa khớp gợi ý theo Amount: " + words + ".", "Chỉ là gợi ý; API không kiểm tra số tiền viết bằng chữ khớp Amount.");
+        } catch { /* Values beyond the reader's supported range remain valid API numbers. */ }
+      }
       if (canSum && products.length) {
         compare(path + "/Total", total, sumTotal, "Total lệch tổng dòng hàng");
         compare(path + "/VATAmount", vat, sumVat, "VATAmount lệch tổng dòng hàng");

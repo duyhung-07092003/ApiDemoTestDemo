@@ -24,11 +24,11 @@ export function multiVatLineTotals(value: InvoiceInput) {
     const amounts = calculateProduct(product, value.currency);
     const feature = product.feature || (amounts.amount < 0 ? "3" : amounts.amount === 0 ? "4" : "1");
     if (feature === "2" || feature === "4") return sum;
-    const sign = feature === "3" ? -1 : 1;
+    const signed = (amount: number) => feature === "3" ? -Math.abs(amount) : amount;
     return {
-      total: sum.total + sign * Math.abs(amounts.total),
-      vat: sum.vat + sign * Math.abs(amounts.vatAmount),
-      amount: sum.amount + sign * Math.abs(amounts.amount),
+      total: sum.total + signed(amounts.total),
+      vat: sum.vat + signed(amounts.vatAmount),
+      amount: sum.amount + signed(amounts.amount),
     };
   }, { total: 0, vat: 0, amount: 0 });
 }
@@ -50,11 +50,12 @@ export function multiVatGrossGroups(value: InvoiceInput) {
     });
     const sums = products.reduce((sum, product) => {
       const amounts = calculateProduct(product, value.currency);
-      const sign = product.feature === "3" || (!product.feature && amounts.amount < 0) ? -1 : 1;
-      return { total: sum.total + sign * Math.abs(amounts.total), vat: sum.vat + sign * Math.abs(amounts.vatAmount), amount: sum.amount + sign * Math.abs(amounts.amount) };
+      const signed = (amount: number) => product.feature === "3" || (!product.feature && amounts.amount < 0) ? -Math.abs(amount) : amount;
+      return { total: sum.total + signed(amounts.total), vat: sum.vat + signed(amounts.vatAmount), amount: sum.amount + signed(amounts.amount) };
     }, { total: 0, vat: 0, amount: 0 });
     const otherRates = rate === -3 ? [...new Set(products.map((product) => product.vatRateOther).filter(Boolean))] : [];
-    return { rate, label: GROSS_LABELS.get(rate) ?? String(rate), count: products.length, otherRates, ...sums };
+    return { rate, label: GROSS_LABELS.get(rate) ?? String(rate), count: products.length, otherRates,
+      total: roundInvoiceMoney(sums.total, value.currency), vat: roundInvoiceMoney(sums.vat, value.currency), amount: roundInvoiceMoney(sums.amount, value.currency) };
   });
 }
 

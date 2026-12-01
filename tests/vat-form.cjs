@@ -21,6 +21,14 @@ const fresh = () => ({ ...structuredClone(initialInvoice), pattern: "1C26TAA", d
 const product = (total, vat, feature = "1", other = "") => recalculateMultiVatProduct({ ...structuredClone(initialInvoice.products[0]), name: "Test", feature, vat, vatRateOther: other, totalOverride: String(total), vatAmountOverride: "", amountOverride: "" }, "VND");
 async function main() {
   let row = fresh(); row.products = [product(100000, 10)];
+  const inheritedZeroTax = fresh();
+  inheritedZeroTax.products = [{ ...product(100000, 10, ""), vatAmountOverride: "0" }];
+  assert.equal(effectiveVatProduct(inheritedZeroTax, inheritedZeroTax.products[0], "single").vatAmountOverride, "10000");
+  inheritedZeroTax.products[0].feature = "1";
+  assert.equal(effectiveVatProduct(inheritedZeroTax, inheritedZeroTax.products[0], "single").vatAmountOverride, "0");
+  const negativeGoods = fresh();
+  negativeGoods.products = [{ ...product(100, 10), totalOverride: "-100", vatAmountOverride: "-10", amountOverride: "-110" }];
+  assert.equal(multiVatGrossGroups(negativeGoods).find(group => group.rate === 10).total, -100);
   let xml = build([row], ["single"]);
   assert.match(xml.split("</Product>")[0], /<VATRate>10<\/VATRate>/); // Feature 1 must send its own rate.
   row.products[0].feature = "";

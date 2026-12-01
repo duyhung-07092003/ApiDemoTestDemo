@@ -20,21 +20,27 @@ export function xmlFormIssues(invoice: Element, wrapper: Element, options: XmlOp
   data.specialInvoice = options.specialInvoice ?? (options.specialGoods ? "1" : "0");
   data.pattern = options.pattern ?? "";
   data.serial = options.serial ?? "";
+  // Invoice VAT is optional regardless of the selected web form.
+  data.vatRate = value(invoice, "VATRate") ? Number(value(invoice, "VATRate")) : 0;
   for (const key of ["date", "listAttachDate"] as const) data[key] = data[key].replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, "$3-$2-$1");
   const products = children(invoice, "Products")[0];
   data.products = (products ? children(products, "Product") : []).map((node) => {
     const row = { ...createEmptyInvoice().products[0] };
     for (const [key, tag] of Object.entries(productTags)) {
       if (key === "vatRate") continue;
-      const raw = value(node, tag) || (key === "vat" ? value(invoice, "VATRate") : "");
+      const raw = value(node, tag) || (key === "vat" && !value(node, "Feature") ? value(invoice, "VATRate") : "");
       Reflect.set(row, key, typeof row[key as keyof typeof row] === "number" ? (raw ? Number(raw) : 0) : raw);
     }
+    if (!value(node, "Feature") && !value(node, "VATRate") && data.vatRate === -3) row.vatRateOther = data.vatRateOther;
+    row.totalOverride = String(!row.feature && Number(value(node, "Total")) === 0 ? Number(value(node, "Amount")) : Number(value(node, "Total")));
+    row.vatAmountOverride = String(!row.feature && !value(node, "VATRate") && Number(value(node, "VATAmount")) === 0 && data.vatRate > 0 ? Number(row.totalOverride) * data.vatRate / 100 : Number(value(node, "VATAmount")));
+    row.amountOverride = value(node, "Amount");
     return row;
   });
   const fees = children(invoice, "InvoiceFees")[0];
   data.fees = (fees ? children(fees, "InvoiceFee") : []).map((node) => ({ name: value(node, "Name"), amount: value(node, "Amount"), feeRate: value(node, "FeeRate"), vatRate: value(node, "VATRate"), vatRateOther: value(node, "VATRateOther"), vatAmount: value(node, "VATAmount"), totalCharge: value(node, "TotalCharge") }));
   const hasInvoiceVatRate = value(invoice, "VATRate") !== "";
-  return invoiceIssues(data).filter((issue) => !(options.vatMode === "multi" && !hasInvoiceVatRate && ["vatRate", "vatRateOther"].includes(issue.field))).map((issue) => {
+  return invoiceIssues(data).filter((issue) => !(!hasInvoiceVatRate && ["vatRate", "vatRateOther"].includes(issue.field))).map((issue) => {
     const product = /^products\[(\d+)\](?:\.(.+))?$/.exec(issue.field);
     const fee = /^fees\[(\d+)\]\.(.+)$/.exec(issue.field);
     const issuePath = product ? path + "/Products/Product[" + (Number(product[1]) + 1) + "]" + (product[2] ? "/" + (productTags[product[2]] ?? product[2]) : "")

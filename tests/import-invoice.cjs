@@ -37,13 +37,72 @@ async function main() {
   ]);
   const fixtureInvoice = () => element("Invoice", [
     field("Ikey", "one"), field("PaymentMethod", "TM/CK"), field("ArisingDate", "19/11/2026"),
-    field("CusName", "Khách hàng"), field("CurrencyUnit", "VND"), field("AmountInWords", "Một trăm mười đồng"),
+    field("CusName", "Khách hàng"), field("CurrencyUnit", "VND"), field("AmountInWords", "Một trăm mười đồng chẵn"),
     element("Products", [product()]), field("VATRate", 10),
     field("Total", 100), field("VATAmount", 10), field("Amount", 110),
   ]);
   const fixtureDocument = (invoices) => ({ documentElement: element("Invoices", invoices.map((invoice) => element("Inv", [invoice]))) });
   const noConditions = { household: false, businessCustomer: false, specialGoods: false };
   assert.equal(validateXmlDocument(fixtureDocument([fixtureInvoice()]), noConditions).issues.length, 0);
+  const reportFor = (invoice, context = {}) => validateXmlDocument(fixtureDocument([invoice]), { ...noConditions, ...context });
+  const setField = (node, tag, value) => {
+    node.children = node.children.filter(child => child.tagName !== tag);
+    if (value !== undefined) node.children.push(field(tag, value));
+  };
+  const lineOf = invoice => invoice.children.find(child => child.tagName === "Products").children[0];
+  let sample = fixtureInvoice();
+  setField(lineOf(sample), "No", "1.5");
+  assert.ok(reportFor(sample).issues.some(issue => issue.path.endsWith("/No") && issue.level === "error"));
+  setField(lineOf(sample), "No", "10000");
+  assert.ok(reportFor(sample).issues.some(issue => issue.path.endsWith("/No") && issue.level === "error"));
+  setField(sample, "InvNo", "1e2");
+  assert.ok(reportFor(sample).issues.some(issue => issue.path.endsWith("/InvNo") && issue.level === "error"));
+  sample = fixtureInvoice();
+  setField(lineOf(sample), "Total", "1e2"); setField(sample, "Total", "1e2");
+  assert.equal(reportFor(sample).issues.filter(issue => issue.level === "error").length, 0);
+  sample.children.push(element("InvoiceFees", [element("InvoiceFee", [field("Name", "Phí"), field("Amount", "not-a-number")])]));
+  assert.ok(reportFor(sample).issues.some(issue => issue.path.includes("InvoiceFee[1]/Amount") && issue.level === "error"));
+  sample = fixtureInvoice(); setField(sample, "VATAmount", "");
+  assert.ok(reportFor(sample).issues.some(issue => issue.path.endsWith("/VATAmount") && issue.level === "error"));
+  sample = fixtureInvoice(); setField(sample, "VATRate", undefined);
+  assert.equal(reportFor(sample).issues.filter(issue => issue.level === "error").length, 0); // Own line VAT works in either web mode.
+  setField(lineOf(sample), "VATRate", undefined);
+  assert.equal(reportFor(sample).issues.filter(issue => issue.level === "error").length, 0); // Feature => 0%, not missing invoice VAT.
+  assert.ok(reportFor(sample).issues.some(issue => issue.path.endsWith("/VATRate") && issue.level === "warning"));
+  sample = fixtureInvoice(); setField(lineOf(sample), "Extra", "raw text");
+  assert.ok(reportFor(sample).issues.some(issue => issue.path.endsWith("/Extra") && issue.level === "error"));
+  setField(lineOf(sample), "No", "1");
+  assert.ok(!reportFor(sample).issues.some(issue => issue.path.endsWith("/Extra") && issue.level === "error"));
+  sample = fixtureInvoice(); setField(sample, "GrossKTPVDC", "0"); setField(sample, "VATAmountKTPVDC", "0"); setField(sample, "AmountKTPVDC", "0");
+  assert.equal(reportFor(sample).issues.filter(issue => issue.level === "error").length, 0);
+  setField(sample, "VATAmountKTPVDC", "");
+  assert.ok(reportFor(sample).issues.some(issue => issue.path.endsWith("/VATAmountKTPVDC") && issue.level === "error"));
+  sample = fixtureInvoice(); setField(sample, "ArisingDate", "01/01/2027"); setField(lineOf(sample), "VATRate", "8");
+  assert.ok(reportFor(sample, { pattern: "1C27TAA" }).issues.some(issue => issue.message.includes("CheckVAT8") && issue.level === "warning"));
+  sample = fixtureInvoice();
+  const discountLine = product(); setField(discountLine, "Feature", "3"); setField(discountLine, "Total", "20"); setField(discountLine, "VATAmount", "2"); setField(discountLine, "Amount", "22");
+  const giftLine = product(); setField(giftLine, "Feature", "2");
+  sample.children.find(child => child.tagName === "Products").children.push(discountLine, giftLine);
+  setField(sample, "Total", "80"); setField(sample, "VATAmount", "8"); setField(sample, "Amount", "88");
+  assert.ok(!reportFor(sample).issues.some(issue => issue.message.includes("lệch tổng dòng")));
+  const { specialProductIssues } = load("lib/softdreams/special-rules.ts");
+  const vehicle = { SKhung: "frame", SMay: "engine", LTSan: "1", TTTSan: "0", XXu: "0", SSPKTCLXXuong: "certificate" };
+  assert.equal(specialProductIssues("1", "5", JSON.stringify(vehicle)).length, 0);
+  assert.ok(specialProductIssues("1", "5", JSON.stringify({ ...vehicle, BKSPTVChuyen: "foreign-key" })).length);
+  const optionalPrefix = { ...vehicle, SGCNATKThuat: "", MNSXuat: "VN", TLTSDKy: "vehicle", NSXuat: "1900" };
+  assert.ok(specialProductIssues("1", "5", JSON.stringify(optionalPrefix)).some(message => message.includes("NSXuat")));
+  delete optionalPrefix.SGCNATKThuat;
+  assert.equal(specialProductIssues("1", "5", JSON.stringify(optionalPrefix)).length, 0); // Missing first optional field ends the validation chain.
+  const { vat8SnapshotWarning } = load("lib/softdreams/vat8-snapshot.ts");
+  assert.ok(vat8SnapshotWarning("1C27TAA", "2027-01-01", [8]));
+  assert.equal(vat8SnapshotWarning("1C26TAA", "2026-12-01", [8]), null);
+  assert.equal(vat8SnapshotWarning("3C27TAA", "2027-01-01", [8]), null);
+  assert.equal(vat8SnapshotWarning("1C27TAA", "2027-01-01", [8], true), null);
+  const { applyInvoiceRange } = load("lib/softdreams/invoice-range.ts");
+  const { createEmptyInvoice } = load("lib/softdreams/invoice.ts");
+  const rangeInvoice = createEmptyInvoice();
+  rangeInvoice.products = ["1", "2", "3", "4"].map(feature => ({ ...rangeInvoice.products[0], feature }));
+  assert.equal(applyInvoiceRange(rangeInvoice, "1").products.map(row => row.feature).join(","), "5,2,3,4");
   let invalid = fixtureInvoice();
   invalid.children = invalid.children.filter((child) => child.tagName !== "Ikey");
   assert.ok(validateXmlDocument(fixtureDocument([invalid]), noConditions).issues.some((issue) => issue.path.endsWith("/Ikey") && issue.level === "error"));
@@ -58,7 +117,10 @@ async function main() {
   invalid = fixtureInvoice();
   invalid.children.find((child) => child.tagName === "Amount").textContent = "999";
   assert.ok(validateXmlDocument(fixtureDocument([invalid]), noConditions).issues.some((issue) => issue.path.endsWith("/Amount") && issue.level === "warning"));
-  xmlReport = validateXmlDocument(fixtureDocument([fixtureInvoice(), fixtureInvoice()]), { household: true, businessCustomer: true, specialGoods: true });
+  const vehicleInvoice = fixtureInvoice();
+  setField(lineOf(vehicleInvoice), "Feature", "5");
+  setField(lineOf(vehicleInvoice), "Extra", JSON.stringify(vehicle));
+  xmlReport = validateXmlDocument(fixtureDocument([vehicleInvoice, vehicleInvoice]), { household: true, businessCustomer: true, specialGoods: true });
   assert.ok(xmlReport.issues.some((issue) => issue.message.includes("trùng")));
   for (const tag of ["LocationCode", "CusTaxCode", "ProvinceCode", "CommuneName"]) {
     assert.ok(xmlReport.issues.some((issue) => issue.path.endsWith("/" + tag)));
@@ -201,7 +263,11 @@ async function main() {
   rules = fresh(); rules.products[0].feature = "";
   assert.ok(!buildInvoice(validateInvoice(rules)).includes("<Feature>"));
   rules = fresh(); rules.specialInvoice = "1";
+  rules.products[0].feature = "5";
+  rules.products[0].extra = JSON.stringify({ SKhung: "frame", SMay: "engine", LTSan: "1", TTTSan: "0", XXu: "0", SSPKTCLXXuong: "certificate" });
   assert.throws(() => validateInvoice(rules), /provinceCode/);
+  rules.products[0].extra = JSON.stringify({ SKhung: "frame", SMay: "engine", Pos: 1 });
+  assert.doesNotThrow(() => validateInvoice(rules)); // Old vehicle format does not require the eight buyer fields.
   rules = fresh(); rules.products[0].vatRateOther = "100"; rules.products[0].vat = -3;
   assert.throws(() => validateInvoice(rules), /99.99/);
   console.log("PASS: XML, validation, fixed endpoint, auth, business errors, success, network failure. No external requests.");

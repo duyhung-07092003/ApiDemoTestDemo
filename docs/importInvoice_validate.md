@@ -1,5 +1,25 @@
 # API `importInvoice` – Thống kê trường đầu vào & điều kiện validate
 
+## Cập nhật sandbox theo nghiệp vụ cung cấp ngày 01/12/2026
+
+Đã đối chiếu phần Chung, A/B và C.1 mục 10–11 của tài liệu mới; riêng Extra đối chiếu thêm `InvoiceXmlValidate.cs` và `ValidateUtils.cs` trong easyinvoice-admin.
+
+- Form/server và bộ kiểm tra XML cùng nhận số dạng mũ; không nhận dấu phân cách hàng nghìn trong XML.
+- XML kiểm No/InvNo nguyên, No trong 0–9999, lệ phí Name/Amount và kiểu số, VATAmount có thẻ nhưng rỗng, Extra không phải JSON khi No trống. StoreAddress được nhận nhưng không suy rằng server lưu trường này.
+- VATRate cấp hóa đơn được bỏ khi mỗi dòng đã có thuế riêng, ở cả hai lựa chọn mẫu. Có Feature không kế thừa VATRate; không Feature mới kế thừa. VATAmount bằng 0 cũng thuộc điều kiện tự tính khi không Feature, không VATRate riêng và thuế suất hóa đơn dương.
+- Đối chiếu tổng tiền theo Feature: bỏ 2/4, trừ 3, giữ dấu tiền của 1/5. Dòng không Feature lấy Total từ Amount khi Total trống/0; cộng theo nhóm thuế rồi làm tròn. Lệch tiền và số tiền viết bằng chữ chỉ là cảnh báo.
+- Bộ Gross đủ ba thẻ được kiểm kiểu số, thẻ rỗng gây lỗi. Thiếu một thẻ thì cảnh báo cả nhóm bị bỏ; khuyến nghị không gửi. Nhận đúng cách viết `VATAmountKTPVDC` và `VATAmountKTGTT`.
+- Bán xe kiểu cũ chỉ cần SKhung/SMay. Chỉ kiểu mới có LTSan/TTTSan/XXu mới bắt tám trường người mua; vẫn kiểm các trường bắt buộc theo XXu/TTTSan. Chuỗi trường tùy chọn dừng ở trường đầu tiên thiếu, theo đúng thứ tự nguồn. Extra có Pos hoặc khóa không thuộc hàng đặc trưng không bị từ chối chỉ vì khóa đó; khóa đặc trưng của loại dải khác vẫn bị từ chối.
+- Đổi dải giữ Feature 2/3/4; chỉ hàng thường/trống chuyển sang 5 khi chọn dải đặc thù.
+
+Giới hạn và khác biệt có chủ ý:
+
+- CheckVAT8 dùng snapshot test 18/11/2026: ngoài khoảng là **cảnh báo**, chưa kết luận lỗi server vì chưa đọc cấu hình hiện tại và SkipVat8 của công ty. Kiểm cả hóa đơn, dòng hàng và lệ phí.
+- ArisingDate/Feature bỏ trống được nhắc theo tài liệu nhưng không biến thành lỗi API khi API thực tế cho phép mặc định/suy giá trị.
+- Giữ các lựa chọn giao diện và luồng nhiều hóa đơn đã được người dùng yêu cầu; không đổi dự án Next.js thành HTML đơn hoặc đưa lại các khối người dùng đã yêu cầu bỏ.
+- Bộ kiểm tra liệt kê lỗi cục bộ để hỗ trợ sửa; không mô phỏng thứ tự lỗi đầu tiên trên server, Ikey đã tồn tại, quyền, dải, cấu hình công ty hoặc request đồng thời. Chỉ response thật xác nhận kết quả lưu.
+- Các cấu trúc ngoài TT78/Receipt và nhóm đặc thù ngoài 1–3 cần tài liệu riêng; không tự suy cấu trúc Extra chưa được mô tả.
+
 > Nguồn: phân tích code nhánh `EIINTE-5299-…` (ngày 19/11/2026). Chưa test gọi thật.
 > Endpoint: `POST /api/publish/importInvoice` – `EInvoice.CAdmin\Api2\Controllers\PublishController.cs:1869`
 > Quyền: `Release_invInList` hoặc `Create_inv` (header `Authentication` như các API publish khác).

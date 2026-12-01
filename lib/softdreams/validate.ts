@@ -1,6 +1,8 @@
 import { initialInvoice, calculateInvoice, calculateProduct, VAT_RATES, type InvoiceInput } from "./invoice";
 import { specialProductIssues } from "./special-rules";
 import { vietnamCommune, vietnamProvince } from "./vietnam-admin-units";
+import { isApiNumber } from "./api-number";
+import { isNewVehicleExtra } from "./special-rules";
 
 export type InvoiceIssue = { field: string; message: string };
 export const INVOICE_LIMITS: Partial<Record<keyof InvoiceInput, number>> = {
@@ -25,7 +27,7 @@ export function invoiceIssues(data: InvoiceInput): InvoiceIssue[] {
   }
   for (const [key, max] of Object.entries(INVOICE_LIMITS)) if (String(data[key as keyof InvoiceInput]).length > max!) add(key, "Tối đa " + max + " ký tự.");
   if (data.fkey && !/^[a-zA-Z0-9.\-_]*$/.test(data.fkey)) add("fkey", "Fkey chỉ gồm chữ ASCII, số, dấu chấm, gạch ngang, gạch dưới.");
-  if (data.tax && !/^(?:\d{10}|\d{10}-\d{3}|\d{12})$/.test(data.tax)) add("tax", "CusTaxCode cần 10 số, 10 số-3 số hoặc 12 số.");
+  if (data.tax && !/^(?:\d{10}|\d{10}-\d{3}|\d{12})$/.test(data.tax.replace(/\s/g, ""))) add("tax", "CusTaxCode cần 10 số, 10 số-3 số hoặc 12 số.");
   if (!receipt && data.tax) { required("customer", "CusName khi có MST"); required("address", "CusAddress khi có MST"); }
   if (data.identification && !/^(?:\d{9}|\d{12})$/.test(data.identification)) add("identification", "CusIdentification gồm đúng 9 hoặc 12 chữ số.");
   if (data.provinceCode || data.provinceName) {
@@ -61,7 +63,7 @@ export function invoiceIssues(data: InvoiceInput): InvoiceIssue[] {
     }
   }
   const numeric = (value: string, field: string) => {
-    if (value !== "" && (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value) || !Number.isFinite(Number(value)))) add(field, "Cần số hợp lệ, dùng dấu chấm thập phân.");
+    if (value !== "" && !isApiNumber(value)) add(field, "Cần số hợp lệ, dùng dấu chấm thập phân; chấp nhận dạng mũ.");
   };
   for (const key of ["totalOverride", "vatAmountOverride", "amountOverride", "exchangeRate", "discount", "taxFreeDeductions"] as const) numeric(data[key], key);
   const vat = (rate: number, other: string, field: string) => {
@@ -80,7 +82,7 @@ export function invoiceIssues(data: InvoiceInput): InvoiceIssue[] {
     if (calculateInvoice(data).total < 0) add("totalOverride", "Total biên lai không được âm.");
     if (data.specialInvoice !== "0") add("specialInvoice", "Biên lai không dùng hàng hóa đặc trưng.");
   }
-  if (data.specialInvoice === "1") {
+  if (data.specialInvoice === "1" && data.products.some(p => p.feature === "5" && isNewVehicleExtra(p.extra))) {
     for (const [key, label] of [["customer", "CusName"], ["tax", "CusTaxCode"], ["address", "CusAddress"], ["phone", "CusPhone"], ["provinceCode", "ProvinceCode"], ["provinceName", "ProvinceName"], ["communeCode", "CommuneCode"], ["communeName", "CommuneName"]] as const) required(key, label + " khi bán xe");
   }
   if (!data.products.length) add("products", "Cần ít nhất một dòng sản phẩm.");
