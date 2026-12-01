@@ -41,6 +41,9 @@ importers:
       tw-animate-css:
         specifier: ^1.4.0
         version: 1.4.0
+      xslt-processor:
+        specifier: ^5.1.3
+        version: 5.1.3
     devDependencies:
       '@tailwindcss/postcss':
         specifier: ^4.3.3
@@ -1826,6 +1829,9 @@ packages:
     resolution: {integrity: sha512-g/eziiSUNBSsdDJtCLB8bdYEUMj4jR7AGeUo96p/3dTafgjHhpF4RiCFPiRILwjQoDXx5MqkBr4fwWtR3Ky4Wg==}
     engines: {node: '>=20'}
 
+  xslt-processor@5.1.3:
+    resolution: {integrity: sha512-IPpOCl+koHGDdlld8x+cUzlVSnqn9wbI7kPERO1yD96EWZJiHkR1ABAmtyidzhGUKIN/NBvqqvohuHPyFOivhQ==}
+
   yallist@3.1.1:
     resolution: {integrity: sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g==}
 
@@ -3483,6 +3489,8 @@ snapshots:
     dependencies:
       is-wsl: 3.1.1
       powershell-utils: 0.1.0
+
+  xslt-processor@5.1.3: {}
 
   yallist@3.1.1: {}
 

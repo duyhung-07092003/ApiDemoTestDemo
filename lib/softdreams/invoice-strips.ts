@@ -20,6 +20,14 @@ export type InvoiceStrip = {
   cashRegisterTaxAuthorityCode: string | null;
 };
 
+export type RegisteredTemplate = {
+  id?: number; InvPattern?: string; Pattern?: string; NameInvoice?: string;
+  TemplateName?: string; InvoiceName?: string; TempName?: string; Name?: string;
+  InvoiceType?: string | null; InvoiceView?: string | null; ServiceType?: string | null;
+  XmlData?: string; XsltData?: string;
+  CssData?: string | null; CssLogo?: string | null; CssBackgr?: string | null;
+};
+
 export type SetupDocumentType = "invoice" | "receipt" | "pit" | "outstock";
 
 export const DOCUMENT_TYPES = [

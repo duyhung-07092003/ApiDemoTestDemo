@@ -30,6 +30,7 @@ import { XmlValidator } from "./xml-validator";
 import { InvoiceOptions, InvoiceAdvanced } from "./invoice-options";
 import { SpecialExtraFields } from "./special-extra-fields";
 import { StyledSelect } from "./styled-select";
+import { InvoiceSetupWizard } from "./invoice-setup-wizard";
 import { initialInvoice, buildInvoice, calculateInvoice, calculateProduct, createEmptyInvoice, VAT_RATES, FEATURES } from "@/lib/softdreams/invoice";
 import { invoiceIssues, INVOICE_LIMITS } from "@/lib/softdreams/validate";
 import { SOFTDREAMS_APIS } from "@/lib/softdreams/endpoints";
@@ -46,7 +47,7 @@ import { InvoiceIssuesPopup } from "./invoice-issues-popup";
 import { CompanySimulationSettings } from "./company-simulation-settings";
 import { switchVatForm } from "@/lib/softdreams/vat-form";
 import { applyInvoiceRange } from "@/lib/softdreams/invoice-range";
-import { SPECIAL_INVOICE_TYPES, filterStripsByStatus, stripDocumentType, stripYear, stripIsInUse, stripStatusLabel, stripKey, stripVatMode, templateVatMode, stripFormIssue, stripRangeCounts, type InvoiceStrip } from "@/lib/softdreams/invoice-strips";
+import { SPECIAL_INVOICE_TYPES, filterStripsByStatus, stripDocumentType, stripYear, stripIsInUse, stripStatusLabel, stripKey, stripVatMode, templateVatMode, stripFormIssue, stripRangeCounts, type InvoiceStrip, type RegisteredTemplate } from "@/lib/softdreams/invoice-strips";
 
 type TemplateId =
   | "invoice"
@@ -78,7 +79,6 @@ type Result = {
   simulated?: boolean;
 } | null;
 
-type RegisteredTemplate = { id?: number; InvPattern?: string; Pattern?: string; NameInvoice?: string; TemplateName?: string; InvoiceName?: string; TempName?: string; Name?: string; InvoiceType?: string | null; InvoiceView?: string | null; ServiceType?: string | null };
 
 const templates: {
   id: TemplateId;
@@ -283,6 +283,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
   const [invoiceStrips, setInvoiceStrips] = useState<InvoiceStrip[]>([]);
   const [registeredTemplates, setRegisteredTemplates] = useState<RegisteredTemplate[]>([]);
   const [templateDetail, setTemplateDetail] = useState<RegisteredTemplate | null>(null);
+  const [templateLoading, setTemplateLoading] = useState(false);
   const [stripsLoading, setStripsLoading] = useState(false);
   const [stripsError, setStripsError] = useState("");
   const [setupRangeType, setSetupRangeType] = useState("");
@@ -337,13 +338,15 @@ export function ApiSandbox({ domain }: { domain: string }) {
     if (preferred) setInvoiceModes((current) => current.map(() => preferred));
   }, [selectedStripKey, templateDetail?.InvoiceView, registeredTemplate?.InvoiceView, vatModeChosen]);
   useEffect(() => {
-    if (!selectedStrip?.pattern) { setTemplateDetail(null); return; }
+    if (!selectedStrip?.pattern) { setTemplateDetail(null); setTemplateLoading(false); return; }
     const controller = new AbortController();
     setTemplateDetail(null);
+    setTemplateLoading(true);
     fetch(`/api/category/getregistertemp?pattern=${encodeURIComponent(selectedStrip.pattern)}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.message || "Không lấy được chi tiết mẫu."); return data.data ?? data.result ?? data; })
       .then((data: RegisteredTemplate) => { if (!controller.signal.aborted) setTemplateDetail(data); })
-      .catch(() => { if (!controller.signal.aborted) setTemplateDetail(null); });
+      .catch(() => { if (!controller.signal.aborted) setTemplateDetail(null); })
+      .finally(() => { if (!controller.signal.aborted) setTemplateLoading(false); });
     return () => controller.abort();
   }, [selectedStrip?.pattern]);
   const [companySimulation, setCompanySimulation] = useState<CompanySimulation>({ notValidate: false, skipVat8: false, from: "", to: "" });
@@ -1041,8 +1044,8 @@ export function ApiSandbox({ domain }: { domain: string }) {
           <div className="builder-layout-v2 builder-input-full">
 
             {/* LEFT — Invoice / form data */}
-            <section className="form-panel" onFocusCapture={(event) => highlightFormField(event.target, true)} onMouseOverCapture={(event) => highlightFormField(event.target)}>
-              <div className="card-heading">
+            <section className={`form-panel${!invoiceFormVisible ? " setup-only" : ""}`} onFocusCapture={(event) => highlightFormField(event.target, true)} onMouseOverCapture={(event) => highlightFormField(event.target)}>
+              {invoiceFormVisible && <div className="card-heading">
                 <div className="card-title">
                   <span className="step-number">01</span>
                   <div>
@@ -1084,7 +1087,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
                     <Trash2 size={14} /> Xóa hết
                   </button>
                 </div>}
-              </div>
+              </div>}
 
               <fieldset className="invoice-form-fields" disabled={loading}>
               {isInvoice ? (
@@ -1096,6 +1099,9 @@ export function ApiSandbox({ domain }: { domain: string }) {
                       rangeType={setupRangeType}
                       strips={filteredStrips}
                       rangeCounts={rangeCounts}
+                      registeredTemplates={registeredTemplates}
+                      tenant={new URL(domain).hostname.replace(/\.softdreams\.vn$/, "")}
+                      templateLoading={templateLoading}
                       showAllPatterns={showAllPatterns}
                       onShowAllPatternsChange={(next) => {
                         setShowAllPatterns(next);
@@ -2049,55 +2055,6 @@ export function ApiSandbox({ domain }: { domain: string }) {
       {template === "invoice" && invoiceFormVisible && workspaceView === "request" && <InvoiceIssuesPopup selectedIndex={selectedInvoice} groups={invoices.map((row, index) => ({ index, customer: row.customer || row.buyer, issues: batchIssues[index] }))} onSelectIssue={focusInvoiceIssue} />}
     </main>
   );
-}
-
-function InvoiceSetupWizard({
-  rangeType, strips, rangeCounts, showAllPatterns, onShowAllPatternsChange, selectedStripKey, selectedStrip, registeredTemplate, templateDetail, loading, error, mode, complete,
-  onRangeTypeChange, onStripChange, onModeChange, onContinue,
-}: {
-  rangeType: string;
-  strips: InvoiceStrip[];
-  rangeCounts: Record<string, number>;
-  showAllPatterns: boolean;
-  onShowAllPatternsChange: (value: boolean) => void;
-  selectedStripKey: string;
-  selectedStrip?: InvoiceStrip;
-  registeredTemplate?: RegisteredTemplate;
-  templateDetail?: RegisteredTemplate | null;
-  loading: boolean;
-  error: string;
-  mode: "single" | "multi";
-  complete: boolean;
-  onRangeTypeChange: (value: string) => void;
-  onStripChange: (value: string) => void;
-  onModeChange: (value: "single" | "multi") => void;
-  onContinue: () => void;
-}) {
-  const keyOf = stripKey;
-  const rangeOptions = SPECIAL_INVOICE_TYPES.map((option) => ({ ...option, label: loading || error ? option.label : `${option.label} · ${rangeCounts[option.value] ?? 0} dải` }));
-  const formIssue = selectedStrip ? stripFormIssue(selectedStrip) : null;
-  const taxMode = selectedStrip ? stripVatMode(selectedStrip) : null;
-  const viewMode = templateVatMode(templateDetail?.InvoiceView ?? registeredTemplate?.InvoiceView);
-  return <section className="invoice-setup-wizard" aria-label="Chọn dải hóa đơn trước khi nhập">
-    <div className="invoice-setup-heading"><span className="invoice-setup-heading-icon"><Settings size={21} aria-hidden="true" /></span><div><span className="eyebrow">Bước 01 · Thiết lập trước khi nhập</span><h3>Thiết lập hóa đơn của bạn</h3><p>Chọn dải phát hành và kiểu mẫu thuế để bắt đầu nhập liệu.</p></div><span className="invoice-setup-badge">{complete ? <><Check size={13} /> Đã thiết lập</> : "Bắt đầu tại đây"}</span></div>
-    <div className="invoice-setup-grid">
-      <label className="field"><span><b className="invoice-setup-step">1</b> Nhóm hàng hóa đặc trưng</span><StyledSelect value={rangeType} placeholder="Chọn nhóm hàng hóa đặc trưng" onChange={onRangeTypeChange} options={rangeOptions} /><small>Chọn nhóm hàng hóa của dải phát hành.</small></label>
-      <div className="field invoice-setup-strip"><span><b className="invoice-setup-step">2</b> Dải hóa đơn</span><StyledSelect searchable placeholder={loading ? "Đang tải dải hóa đơn…" : "Chọn dải hóa đơn"} searchPlaceholder="Tìm theo pattern hoặc serial" value={selectedStripKey} disabled={!rangeType || loading || !strips.length} onChange={onStripChange} options={strips.map((strip) => ({ value: keyOf(strip), label: `${strip.pattern}${strip.serial?.trim() ? ` · ${strip.serial}` : ""}${stripYear(strip.pattern) ? ` · ${stripYear(strip.pattern)}` : ""}`, keywords: `${strip.pattern} ${strip.serial ?? ""}`, status: stripStatusLabel(strip.status), tone: stripIsInUse(strip) ? "success" as const : strip.status === 3 ? "danger" as const : undefined }))} />
-        <label className="invoice-pattern-filter"><input type="checkbox" checked={showAllPatterns} onChange={(event) => onShowAllPatternsChange(event.target.checked)} /><span>Hiện toàn bộ Pattern</span><small>{strips.length} dải</small></label>
-        <small>{showAllPatterns ? "Đang hiện mọi trạng thái, gồm cả dải chưa sử dụng và hết số/hủy/ngừng dùng." : "Chỉ hiện các dải đang sử dụng."}</small>
-      </div>
-    </div>
-    {loading && <p className="invoice-setup-status">Đang tải danh sách dải hóa đơn…</p>}
-    {error && <p className="invoice-setup-status is-error" role="alert">{error}</p>}
-    {rangeType && !loading && !error && !strips.length && <p className="invoice-setup-status">Chưa có dải phù hợp với lựa chọn này.</p>}
-    {selectedStrip && <>
-      <div className="invoice-setup-selected"><strong>{selectedStrip.pattern}{selectedStrip.serial?.trim() ? ` · ${selectedStrip.serial}` : ""}</strong><span>{stripStatusLabel(selectedStrip.status)}</span>{(registeredTemplate?.NameInvoice || registeredTemplate?.Name || registeredTemplate?.TemplateName || templateDetail?.InvoiceName || templateDetail?.TempName) && <small>{registeredTemplate?.NameInvoice || templateDetail?.InvoiceName || registeredTemplate?.Name || registeredTemplate?.TemplateName || templateDetail?.TempName}</small>}</div>
-    </>}
-    {formIssue && <p className="invoice-setup-status" role="status">{formIssue}</p>}
-    <div className="invoice-setup-tax"><div className="invoice-setup-tax-heading"><strong><b className="invoice-setup-step">3</b> Chọn kiểu mẫu thuế</strong><span>Chọn mức thuế chung hoặc thuế suất riêng cho từng dòng.</span></div><div className="invoice-setup-tax-options" role="group" aria-label="Chọn kiểu mẫu thuế">{(["single", "multi"] as const).map((value) => <button key={value} type="button" className="invoice-setup-tax-option" disabled={!selectedStrip || !!formIssue} aria-pressed={!!selectedStrip && mode === value} onClick={() => onModeChange(value)}><span className="invoice-setup-radio">{!!selectedStrip && mode === value && <span />}</span><span><strong>{value === "single" ? "Một thuế suất" : "Nhiều thuế suất"}</strong><small>{value === "single" ? "Thuế suất chung; dòng có Feature khai riêng" : "Thuế suất và tiền thuế riêng theo từng dòng"}</small></span></button>)}</div></div>
-    {selectedStrip && ((viewMode && taxMode && viewMode !== taxMode) || (viewMode && viewMode !== mode) || (!viewMode && taxMode && taxMode !== mode)) && <p className="vat-form-warnings" role="status">Kiểu nhập đang khác mẫu đã đăng ký. Kiểm tra lại trước khi gửi.</p>}
-    <div className="invoice-setup-footer"><span>{formIssue ? "Dải này cần biểu mẫu nhập phù hợp." : selectedStrip ? "Đã sẵn sàng mở biểu mẫu nhập liệu." : "Chọn đủ thông tin để tiếp tục."}</span><button type="button" className="send-button invoice-setup-continue" disabled={!rangeType || !selectedStrip || loading || !!formIssue} onClick={onContinue}>{complete ? "Tiếp tục nhập hóa đơn" : "Tiếp tục: mở form nhập mới"}<ArrowUpRight size={16} aria-hidden="true" /></button></div>
-  </section>;
 }
 
 const FIELD_ISSUE_LABELS: Array<[string, string]> = [
