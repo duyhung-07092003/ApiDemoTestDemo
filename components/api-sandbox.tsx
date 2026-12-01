@@ -564,6 +564,10 @@ export function ApiSandbox({ domain }: { domain: string }) {
     options[nextIndex]?.focus();
   }
 
+  function scrollToResponse() {
+    requestAnimationFrame(() => document.getElementById("api-response")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
   async function sendRequest() {
     if (!invoiceFormVisible) return;
     setError("");
@@ -577,6 +581,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
         }
         validateInvoiceBatch(htmlInvoices);
         setLoading(true);
+        scrollToResponse();
         const response = await fetch("/api/invoice-drafts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -586,6 +591,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
         const data = await response.json();
         if (!response.ok) throw new Error(data.message || "Không thể gửi hóa đơn.");
         setResult(data);
+        scrollToResponse();
       } catch (caught) {
         setError(caught instanceof Error ? caught.message : "Không thể gửi hóa đơn.");
       } finally {
@@ -623,6 +629,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
       }
     }
     setLoading(true);
+    scrollToResponse();
     const started = performance.now();
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 30000);
@@ -680,6 +687,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
     } finally {
       window.clearTimeout(timeout);
       setLoading(false);
+      scrollToResponse();
     }
   }
 
@@ -1970,7 +1978,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
               </section>
 
               {/* Response */}
-              <section className="response-card response-only">
+              <section id="api-response" className="response-card response-only">
                 <div className="response-top">
                   <div className="card-title">
                     <span className="step-number">04</span>

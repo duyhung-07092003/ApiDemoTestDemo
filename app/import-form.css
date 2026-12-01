@@ -465,6 +465,9 @@ body, button, input, select, textarea, .styled-select-popup, .date-picker-popup 
 .sandbox-shell :is(.import-content-form > .import-section-heading, .import-products > h3, .import-conditional-fields > .import-section-heading) { margin-top: 20px; padding: 12px 14px; }
 .sandbox-shell .invoice-batch-config, .sandbox-shell .invoice-batch-manager { padding: 16px; border-radius: 12px; }
 .sandbox-shell :is(.request-preview, .response-code, .body-editor) { font-family: "Cascadia Code", Consolas, monospace; font-size: 14px; line-height: 1.75; }
+.sandbox-shell .request-preview { font-size: 12px; line-height: 1.5; padding: 12px 14px; overflow-wrap: anywhere; }
+.sandbox-shell .request-preview :is(.xml-tag, .raw-xml-tag, .json-key, .xml-value, .raw-xml-value) { font-weight: 400; }
+.sandbox-shell #api-response { scroll-margin-top: 16px; }
 .styled-select-popup { font-family: var(--ui-font); }
 .styled-select-popup .styled-select-option-content { flex-direction: column; align-items: flex-start; gap: 4px; }
 .styled-select-popup .styled-select-option-content > span:first-child { white-space: normal; line-height: 1.5; }
