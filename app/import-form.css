@@ -284,15 +284,15 @@
   .multi-vat-summary { align-items: stretch; flex-direction: column; }
 }
 
-/* Unified type scale: keep Times New Roman everywhere and remove legacy 8–10px text. */
+/* Readable system type, with a consistent hierarchy across the application. */
 :root {
-  --ui-font: "Times New Roman", Times, serif;
-  --ui-text-xs: 12px;
-  --ui-text-sm: 13px;
-  --ui-text-md: 14px;
-  --ui-text-input: 15px;
-  --ui-text-section: 16px;
-  --ui-text-title: 18px;
+  --ui-font: "Segoe UI", Arial, sans-serif;
+  --ui-text-xs: 13px;
+  --ui-text-sm: 14px;
+  --ui-text-md: 15px;
+  --ui-text-input: 16px;
+  --ui-text-section: 18px;
+  --ui-text-title: 21px;
 }
 body, button, input, select, textarea, .styled-select-popup, .date-picker-popup { font-family: var(--ui-font); }
 .sandbox-shell { font-family: var(--ui-font); font-size: var(--ui-text-md); line-height: 1.5; }
@@ -341,6 +341,76 @@ body, button, input, select, textarea, .styled-select-popup, .date-picker-popup 
 .date-picker-period .styled-select-trigger, .date-picker-days button { font-size: var(--ui-text-input); }
 .date-picker-footer button { font-size: var(--ui-text-md); }
 
+/* Spacious form layout and quieter supporting information. */
+.sandbox-shell { line-height: 1.6; }
+.sandbox-shell * { font-family: var(--ui-font); }
+.sandbox-shell :is(button, input, select, textarea, .step-number, .method-badge-sm, .method-badge-top, .method-badge-lg, .api-option-meta small, .result-status, .route-preview code) { font-family: var(--ui-font); }
+.sandbox-shell .content { width: 100%; max-width: 1540px; margin-inline: auto; padding: 28px 32px; }
+.sandbox-shell .form-panel { padding: 26px; border-radius: 18px; }
+.sandbox-shell .card-heading { margin-bottom: 24px; align-items: center; }
+.sandbox-shell .card-title h2 { font-size: 23px; letter-spacing: -.4px; }
+.sandbox-shell .card-title p { margin-top: 7px; font-size: 14px; }
+.sandbox-shell .field { gap: 9px; align-content: start; min-width: 0; }
+.sandbox-shell .field :is(input:not([type="checkbox"]), select, .styled-select-trigger, .date-picker-trigger) { min-height: 48px; border-radius: 10px; padding-inline: 13px; }
+.sandbox-shell .import-content-form .field input:not([type="checkbox"]):not([type="radio"]) { height: 48px; min-height: 48px; }
+.sandbox-shell .form-grid > .field { display: flex; flex-direction: column; grid-row: auto; grid-template-rows: none; align-self: stretch; gap: 9px; }
+.sandbox-shell .form-grid > .field > span:first-child { align-self: auto; }
+.sandbox-shell .field > span:first-child { min-height: 26px; align-items: center; gap: 7px; }
+.sandbox-shell .import-content-form .field-label-text { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; font-weight: 600; }
+.sandbox-shell .import-content-form .field-label-text > code { padding: 2px 6px; border-radius: 5px; color: var(--ui-muted); background: var(--ui-input); font-size: 12px; font-weight: 400; line-height: 1.5; }
+.sandbox-shell .form-panel .form-grid { align-items: start; gap: 18px 24px; }
+.sandbox-shell .import-field-group-title { grid-column: 1 / -1; margin: 12px 0 0; padding: 14px 0 10px; border-bottom: 1px solid var(--ui-line); color: var(--ui-text); font-size: 18px; font-weight: 650; letter-spacing: -.2px; }
+.sandbox-shell .import-field-group-title:first-child { margin-top: 0; }
+.sandbox-shell .import-input-rule { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 0; color: var(--ui-muted); font-size: 13px; line-height: 1.5; }
+.sandbox-shell .import-character-count { flex: 0 0 auto; margin: 0; font-size: 13px; }
+.sandbox-shell :is(.import-content-form > .import-section-heading, .import-products > h3, .import-conditional-fields > .import-section-heading) { margin-top: 28px; padding: 16px 18px; border: 1px solid var(--ui-line); border-radius: 12px; background: var(--ui-input); box-shadow: none; }
+.sandbox-shell :is(.import-content-form > .import-section-heading h3, .import-conditional-fields > .import-section-heading h3, .import-products > h3) { color: var(--ui-text); font-weight: 650; }
+.sandbox-shell .import-product { margin-top: 20px; padding: 22px; border-radius: 14px; }
+.sandbox-shell .import-product > .import-section-heading { margin-top: 0; padding-bottom: 16px; }
+.sandbox-shell .import-product .import-section-heading h4 { font-size: 19px; font-weight: 650; }
+.sandbox-shell .product-api-options { margin-top: 20px; background: var(--ui-input); }
+.sandbox-shell .product-api-options > summary { padding: 14px 16px; font-size: 14px; }
+.sandbox-shell .product-api-controls { padding: 0 16px 18px; }
+.sandbox-shell :is(.import-inline-check, .invoice-pattern-filter, .invoice-setup-status, .invoice-setup-grid small, .invoice-setup-tax-heading > span, .invoice-setup-footer > span, .invoice-setup-tax-option small) { font-size: 14px; line-height: 1.6; }
+.sandbox-shell .invoice-setup-wizard { padding: 24px; background: var(--ui-surface); border-color: var(--ui-line); border-radius: 14px; }
+.sandbox-shell .invoice-setup-heading { padding-bottom: 20px; }
+.sandbox-shell .invoice-setup-heading h3 { font-size: 24px; font-weight: 650; }
+.sandbox-shell .invoice-setup-heading p { font-size: 14px; }
+.sandbox-shell .invoice-setup-heading .eyebrow { font-size: 13px; letter-spacing: .5px; }
+.sandbox-shell .invoice-setup-badge { font-size: 12px; }
+.sandbox-shell .invoice-setup-grid { gap: 22px; }
+.sandbox-shell .invoice-setup-grid .styled-select-trigger { height: auto; min-height: 64px; padding: 12px 14px; }
+.sandbox-shell .invoice-setup-grid .styled-select-trigger > span:first-child,
+.sandbox-shell .invoice-setup-grid .styled-select-option-content > span:first-child { white-space: normal; line-height: 1.5; }
+.sandbox-shell .invoice-setup-strip .styled-select-option-content { flex-direction: column; align-items: flex-start; gap: 4px; }
+.sandbox-shell .invoice-setup-tax-option { min-height: 90px; padding: 18px; gap: 12px; }
+.sandbox-shell .invoice-setup-tax-option strong { font-size: 16px; font-weight: 600; }
+.sandbox-shell .invoice-setup-tax-heading strong { font-size: 16px; }
+.sandbox-shell .invoice-setup-footer { margin-top: 22px; padding-top: 20px; }
+.sandbox-shell :is(.send-button, .subtle-button) { min-height: 40px; border-radius: 9px; padding-inline: 15px; }
+.sandbox-shell .send-button { min-height: 46px; font-size: 15px; }
+.sandbox-shell .invoice-batch-config, .sandbox-shell .invoice-batch-manager { padding: 22px; border-radius: 14px; }
+.sandbox-shell .invoice-strip-details { font-size: 14px; }
+.sandbox-shell :is(.request-preview, .response-code, .body-editor) { font-family: "Cascadia Code", Consolas, monospace; font-size: 14px; line-height: 1.75; }
+.styled-select-popup { font-family: var(--ui-font); }
+.styled-select-popup .styled-select-option-content { flex-direction: column; align-items: flex-start; gap: 4px; }
+.styled-select-popup .styled-select-option-content > span:first-child { white-space: normal; line-height: 1.5; }
+.styled-select-item { min-height: 46px; padding-block: 11px; font-size: 15px; }
+.styled-select-status { font-size: 13px; }
+.sandbox-shell .import-field-help { left: auto; right: 0; transform: translateY(5px); }
+.sandbox-shell .import-help-anchor:is(:hover, :focus, :focus-within) .import-field-help { transform: translateY(0); }
+@media (min-width: 1100px) {
+  .import-invoice-grid > :is([data-xml-tag="Ikey"], [data-xml-tag="CusName"], [data-xml-tag="CusAddress"]) { grid-column: span 2; }
+  .import-invoice-grid > [data-xml-tag="AmountInWords"] { grid-column: 1 / -1; }
+  .import-invoice-grid:not(:has([data-xml-tag="ExchangeRate"])) > [data-xml-tag="CurrencyUnit"] { grid-column: span 2; }
+}
+@media (min-width: 641px) and (max-width: 1099px) {
+  .sandbox-shell .content { padding: 24px 20px; }
+  .builder-input-full .import-content-form .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sandbox-shell .invoice-setup-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sandbox-shell .invoice-setup-strip { grid-column: 1 / -1; }
+}
+
 @media (max-width: 640px) {
   html, body { max-width: 100%; overflow-x: hidden; }
   .sandbox-shell, .workspace, .content, .template-section, .builder-layout-v2, .form-panel, .right-column { width: 100%; max-width: 100%; min-width: 0; }
@@ -353,4 +423,13 @@ body, button, input, select, textarea, .styled-select-popup, .date-picker-popup 
   .sandbox-shell .page-heading h1 { font-size: 26px; }
   .sandbox-shell :is(.field > span, .field-label, .url-field > label, .config-field > label) { font-size: var(--ui-text-sm); }
   .sandbox-shell :is(.field input, .field select, .url-field input, .config-field input, .config-field select, .styled-select-trigger, .date-picker-trigger) { font-size: var(--ui-text-md); }
+  .sandbox-shell .content { padding: 20px 12px; }
+  .sandbox-shell .form-panel { padding: 18px 14px; }
+  .sandbox-shell .card-title h2 { font-size: 21px; }
+  .sandbox-shell .invoice-setup-wizard { padding: 18px 14px; }
+  .sandbox-shell .invoice-setup-heading h3 { font-size: 21px; }
+  .sandbox-shell .invoice-setup-grid, .sandbox-shell .form-panel .form-grid { gap: 20px; }
+  .sandbox-shell .import-product { padding: 16px 12px; }
+  .sandbox-shell .field :is(input:not([type="checkbox"]), select, .styled-select-trigger, .date-picker-trigger) { font-size: 16px; }
+  .sandbox-shell .import-field-help { position: fixed; left: 16px; right: 16px; bottom: 20px; width: auto; max-height: 45vh; overflow-y: auto; }
 }
