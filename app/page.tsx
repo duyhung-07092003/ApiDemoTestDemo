@@ -1,15 +1,8 @@
 import { ApiSandbox } from '@/components/api-sandbox'
+import { connection } from 'next/server'
+import { getSoftdreamsDomain } from '@/lib/softdreams/config.server'
 
-function getDomain(): string {
-  try {
-    const v = process.env.SOFTDREAMS_BASE_URL ?? "https://test7802.softdreams.vn";
-    const url = new URL(v);
-    return url.origin;
-  } catch {
-    return "https://test7802.softdreams.vn";
-  }
-}
-
-export default function Page() {
-  return <ApiSandbox domain={getDomain()} />
+export default async function Page() {
+  await connection()
+  return <ApiSandbox domain={getSoftdreamsDomain()} />
 }
