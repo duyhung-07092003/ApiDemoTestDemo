@@ -19,7 +19,7 @@
 .invoice-pattern-filter > small { margin-left: auto; white-space: nowrap; }
 .builder-split { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 18px; }
 .invoice-setup-panel { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 0; border: 0; }
-.builder-split > .right-column { display: flex; flex-direction: column; position: sticky; top: 20px; max-height: calc(100dvh - 40px); overflow-y: auto; scrollbar-gutter: stable; }
+.builder-split > .right-column { display: flex; flex-direction: column; position: static; max-height: none; overflow: visible; }
 .builder-split > .right-column.setup-pending, .builder-split > .form-panel[hidden] { display: none; }
 .builder-split .invoice-batch-toolbar { flex-wrap: wrap; gap: 12px; }
 .builder-split .invoice-batch-toolbar .invoice-batch-actions { flex: 1 1 100%; flex-wrap: wrap; }
@@ -473,7 +473,10 @@ body, button, input, select, textarea, .styled-select-popup, .date-picker-popup 
 .sandbox-shell :is(.import-content-form > .import-section-heading, .import-products > h3, .import-conditional-fields > .import-section-heading) { margin-top: 20px; padding: 12px 14px; }
 .sandbox-shell .invoice-batch-config, .sandbox-shell .invoice-batch-manager { padding: 16px; border-radius: 12px; }
 .sandbox-shell :is(.request-preview, .response-code, .body-editor) { font-family: "Cascadia Code", Consolas, monospace; font-size: 14px; line-height: 1.75; }
-.sandbox-shell .request-preview { font-size: 12px; line-height: 1.5; padding: 12px 14px; overflow-wrap: anywhere; }
+.sandbox-shell .request-preview { max-height: none; overflow: visible; font-size: 12px; line-height: 1.5; padding: 12px 14px; overflow-wrap: anywhere; }
+.sandbox-shell .formatted-request { max-height: none; overflow: visible; }
+.invoice-live-template > p { padding: 10px 14px; margin: 0; color: var(--ui-muted); font-size: 12px; }
+.invoice-live-template iframe { display: block; width: 100%; height: 1150px; border: 0; background: white; }
 .sandbox-shell .request-preview :is(.xml-tag, .raw-xml-tag, .json-key, .xml-value, .raw-xml-value) { font-weight: 400; }
 .sandbox-shell #api-response { scroll-margin-top: 16px; }
 .styled-select-popup { font-family: var(--ui-font); }

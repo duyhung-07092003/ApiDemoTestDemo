@@ -37,7 +37,7 @@ import { SOFTDREAMS_APIS } from "@/lib/softdreams/endpoints";
 import { validateInvoiceBatch, MAX_INVOICES_PER_REQUEST, SHARED_INVOICE_FIELDS } from "@/lib/softdreams/invoice-batch";
 import type { InvoiceInput } from "@/lib/softdreams/invoice";
 import { ImportInvoiceForm } from "./import-invoice-form";
-import { InvoiceDocumentPreview } from "./invoice-document-preview";
+import { InvoiceLivePreview } from "./invoice-live-preview";
 import { companyPreview, type CompanySimulation } from "@/lib/softdreams/company-preview";
 import type { XmlScope, XmlSelection } from "@/lib/softdreams/xml-selection";
 import { IMPORT_FIELD_HELP } from "@/lib/softdreams/import-field-help";
@@ -1952,7 +1952,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
                   <div className={`request-local-status ${invalidInvoiceCount ? "needs-attention" : "ready"}`}><span className="request-status-icon">{invalidInvoiceCount ? <CircleAlert size={20} aria-hidden="true" /> : <CircleCheckBig size={20} aria-hidden="true" />}</span><div><strong>{invalidInvoiceCount ? `Cần sửa dữ liệu · ${invalidInvoiceCount}/${invoices.length} hóa đơn có lỗi` : "Chưa phát hiện lỗi trong bộ quy tắc tại form"}</strong><p>Chưa gửi API. Chưa xác minh dải, trạng thái Ikey đã tồn tại, danh mục, cấu hình công ty hoặc request gửi đồng thời. Chỉ phản hồi thật mới xác nhận kết quả.</p></div></div>
                   {(companySimulation.notValidate || companySimulation.skipVat8 || companySimulation.from || companySimulation.to || simulatedCompanyReport.pendingVat8) && <details className="request-company-simulation" open><summary>Kết quả giả lập công ty · hóa đơn {selectedInvoice + 1}</summary><p>Bỏ qua {simulatedCompanyReport.skipped} lỗi trường; còn {simulatedCompanyReport.issues.length} lỗi trong phạm vi mô phỏng. Gửi thật vẫn kiểm tra dữ liệu đầy đủ, không gửi các công tắc này.</p>{simulatedCompanyReport.pendingVat8 && <p>Chưa đối chiếu thời hạn thuế 8% vì chưa có cấu hình CheckVat8 của hệ thống.</p>}<ul>{simulatedCompanyReport.issues.map((issue, index) => <li key={index}><code>{issue.field}</code>: {issue.message}</li>)}</ul></details>}
                 </div>}
-                {activeTab === "invoice-preview" && template === "invoice" ? <InvoiceDocumentPreview value={invoice} index={selectedInvoice} mode={invoiceMode} /> : activeTab === "request" && isInvoice && prettyPreview ? (
+                {activeTab === "invoice-preview" && template === "invoice" ? <InvoiceLivePreview value={invoice} index={selectedInvoice} mode={invoiceMode} template={templateDetail} loading={templateLoading} /> : activeTab === "request" && isInvoice && prettyPreview ? (
                   <div className="formatted-request">
                     <pre className="request-preview request-metadata">
                       {requestPreview.split("\n\n")[0] + "\n\n"}
