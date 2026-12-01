@@ -22,7 +22,7 @@
 .builder-input-full > .right-column.setup-pending { display: none; }
 .builder-input-full > .right-column > :is(.config-card, .compact-send-bar) { grid-column: 1 / -1; }
 @media (min-width: 1000px) {
-  .builder-input-full .invoice-setup-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr); }
+  .builder-input-full .invoice-setup-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
   .builder-input-full .invoice-setup-strip { grid-column: auto; }
   .builder-input-full .invoice-setup-tax { grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr); align-items: center; }
   .builder-input-full .import-content-form .form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -399,7 +399,7 @@ body, button, input, select, textarea, .styled-select-popup, .date-picker-popup 
 @media (min-width: 641px) and (max-width: 1099px) {
   .sandbox-shell .content { padding: 24px 20px; }
   .builder-input-full .import-content-form .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sandbox-shell .invoice-setup-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sandbox-shell .invoice-setup-grid { grid-template-columns: minmax(0, 1fr); }
   .sandbox-shell .invoice-setup-strip { grid-column: 1 / -1; }
 }
 
