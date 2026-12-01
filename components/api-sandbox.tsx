@@ -45,6 +45,7 @@ import { recalculateMultiVatProduct, syncMultiVatInvoice } from "@/lib/softdream
 import { InvoiceIssuesPopup } from "./invoice-issues-popup";
 import { CompanySimulationSettings } from "./company-simulation-settings";
 import { applyInvoiceRange } from "@/lib/softdreams/invoice-range";
+import { DOCUMENT_TYPES, SPECIAL_INVOICE_TYPES, stripDocumentType, stripYear, stripIsInUse, stripStatusLabel, stripKey, stripVatMode, stripFormIssue, stripRangeCounts, type InvoiceStrip, type SetupDocumentType } from "@/lib/softdreams/invoice-strips";
 
 type TemplateId =
   | "invoice"
@@ -76,36 +77,7 @@ type Result = {
   simulated?: boolean;
 } | null;
 
-type InvoiceStrip = {
-  pattern: string;
-  serial: string;
-  status: number;
-  invoiceType: number | null;
-  quantity: number;
-  currentNo: number;
-  fromNo: number;
-  toNo: number;
-  startDate: string;
-  registerID?: number;
-  specialInvoice: number;
-  isCashRegisterInv: boolean;
-};
 type RegisteredTemplate = { id?: number; InvPattern?: string; Pattern?: string; NameInvoice?: string; TemplateName?: string; InvoiceName?: string; TempName?: string; Name?: string; InvoiceType?: string | null; ServiceType?: string | null };
-
-type SetupDocumentType = "invoice" | "receipt";
-
-function stripDocumentType(strip: InvoiceStrip): SetupDocumentType {
-  return /TNCN|03\//i.test(strip.pattern) ? "receipt" : "invoice";
-}
-
-function stripYear(pattern: string) {
-  const match = pattern.match(/(?:^|[A-Z])(\d{2})(?=[A-Z])/i);
-  return match ? 2000 + Number(match[1]) : 0;
-}
-
-function stripIsInUse(strip: InvoiceStrip) {
-  return strip.status === 2 && (strip.toNo <= 0 || strip.currentNo < strip.toNo);
-}
 
 const templates: {
   id: TemplateId;
@@ -320,23 +292,19 @@ export function ApiSandbox({ domain }: { domain: string }) {
   const [invoiceModes, setInvoiceModes] = useState<Array<"single" | "multi">>(["single"]);
   const [invoiceListFilter, setInvoiceListFilter] = useState<"all" | "errors" | "valid">("all");
   const invoiceMode = invoiceModes[selectedInvoice] ?? "single";
-  const selectedStrip = invoiceStrips.find((strip) => `${strip.pattern}|${strip.serial}|${strip.registerID ?? ""}` === selectedStripKey);
-  const invoiceFormVisible = template !== "invoice" || (invoiceSetupComplete && !!selectedStrip && !!setupDocumentType && !!setupRangeType);
-  const registeredTemplate = registeredTemplates.find((item) => String(item.InvPattern ?? "").toUpperCase() === String(selectedStrip?.pattern ?? "").toUpperCase());
-  const rangeCounts = useMemo(() => invoiceStrips.reduce<Record<string, number>>((counts, strip) => {
-    if (stripDocumentType(strip) !== setupDocumentType) return counts;
-    const type = String(strip.specialInvoice ?? 0);
-    counts[type] = (counts[type] ?? 0) + 1;
-    return counts;
-  }, {}), [invoiceStrips, setupDocumentType]);
+  const selectedStrip = invoiceStrips.find((strip) => stripKey(strip) === selectedStripKey);
+  const invoiceFormVisible = template !== "invoice" || (invoiceSetupComplete && !!selectedStrip && !!setupDocumentType && !!setupRangeType && !stripFormIssue(selectedStrip));
+  const registeredTemplate = registeredTemplates.find((item) => selectedStrip?.registerID && item.id === selectedStrip.registerID)
+    ?? registeredTemplates.find((item) => String(item.InvPattern ?? "").toUpperCase() === String(selectedStrip?.pattern ?? "").toUpperCase());
+  const rangeCounts = useMemo(() => stripRangeCounts(invoiceStrips, setupDocumentType), [invoiceStrips, setupDocumentType]);
   const filteredStrips = useMemo(() => invoiceStrips
     .filter((strip) => stripDocumentType(strip) === setupDocumentType && String(strip.specialInvoice ?? 0) === setupRangeType)
-    .sort((a, b) => Number(stripIsInUse(b)) - Number(stripIsInUse(a)) || stripYear(b.pattern) - stripYear(a.pattern) || b.startDate.localeCompare(a.startDate)), [invoiceStrips, setupDocumentType, setupRangeType]);
+    .sort((a, b) => Number(stripIsInUse(b)) - Number(stripIsInUse(a)) || (stripYear(b.pattern) ?? 0) - (stripYear(a.pattern) ?? 0) || b.startDate.localeCompare(a.startDate)), [invoiceStrips, setupDocumentType, setupRangeType]);
   useEffect(() => {
     if (template !== "invoice" || invoiceStrips.length) return;
     let cancelled = false;
     setStripsLoading(true);
-    fetch("/api/invoice-strip/getStripsInfo", { cache: "no-store" })
+    fetch("/api/invoice-strip/getStripsInfo", { method: "POST", cache: "no-store" })
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.message || "Không lấy được dải hóa đơn.");
@@ -356,17 +324,18 @@ export function ApiSandbox({ domain }: { domain: string }) {
   }, [template, registeredTemplates.length]);
   useEffect(() => {
     if (!selectedStrip) return;
-    const nextMode = selectedStrip.invoiceType === 1 ? "multi" : "single";
+    const nextMode = stripVatMode(selectedStrip);
     setInvoices((current) => current.map((row) => ({ ...applyInvoiceRange(row, String(selectedStrip.specialInvoice ?? 0)), pattern: selectedStrip.pattern, serial: selectedStrip.serial || "" })));
-    setInvoiceModes((current) => current.map(() => nextMode));
+    if (nextMode) setInvoiceModes((current) => current.map(() => nextMode));
   }, [selectedStripKey]);
   useEffect(() => {
     if (!selectedStrip?.pattern) { setTemplateDetail(null); return; }
     const controller = new AbortController();
+    setTemplateDetail(null);
     fetch(`/api/category/getregistertemp?pattern=${encodeURIComponent(selectedStrip.pattern)}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.message || "Không lấy được chi tiết mẫu."); return data.data ?? data.result ?? data; })
-      .then((data: RegisteredTemplate) => setTemplateDetail(data))
-      .catch(() => setTemplateDetail(null));
+      .then((data: RegisteredTemplate) => { if (!controller.signal.aborted) setTemplateDetail(data); })
+      .catch(() => { if (!controller.signal.aborted) setTemplateDetail(null); });
     return () => controller.abort();
   }, [selectedStrip?.pattern]);
   const [companySimulation, setCompanySimulation] = useState<CompanySimulation>({ notValidate: false, skipVat8: false, from: "", to: "" });
@@ -1100,7 +1069,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
                     <button
                       className="subtle-button"
                       disabled={loading}
-                      onClick={() => { setInvoice(applyInvoiceRange({ ...structuredClone(initialInvoice), amountOverride: String(calculateInvoice(initialInvoice).amount), ...Object.fromEntries(SHARED_INVOICE_FIELDS.map((key) => [key, invoice[key]])), ikey: crypto.randomUUID() }, invoice.specialInvoice)); setInvoiceMode("single"); }}
+                      onClick={() => { setInvoice(applyInvoiceRange({ ...structuredClone(initialInvoice), amountOverride: String(calculateInvoice(initialInvoice).amount), ...Object.fromEntries(SHARED_INVOICE_FIELDS.map((key) => [key, invoice[key]])), ikey: crypto.randomUUID() }, invoice.specialInvoice)); setInvoiceMode(template === "invoice" && selectedStrip ? stripVatMode(selectedStrip) ?? invoiceMode : "single"); }}
                     >
                       <WandSparkles size={14} /> Điền mẫu
                     </button>
@@ -1137,9 +1106,9 @@ export function ApiSandbox({ domain }: { domain: string }) {
                       onDocumentTypeChange={(next) => { setSetupDocumentType(next); setSetupRangeType(""); setSelectedStripKey(""); setInvoiceSetupComplete(false); }}
                       onRangeTypeChange={(next) => { setSetupRangeType(next); setSelectedStripKey(""); setInvoiceSetupComplete(false); }}
                       onStripChange={(next) => { setSelectedStripKey(next); setInvoiceSetupComplete(false); }}
-                      onModeChange={(next) => { setInvoiceMode(next); setInvoiceSetupComplete(false); }}
+                      onModeChange={(next) => { if (next !== invoiceMode) { setInvoiceMode(next); setInvoiceSetupComplete(false); } }}
                       onContinue={() => {
-                        if (!selectedStrip || !setupDocumentType || !setupRangeType) return;
+                        if (!selectedStrip || !setupDocumentType || !setupRangeType || stripFormIssue(selectedStrip)) return;
                         setInvoiceSetupComplete(true);
                         requestAnimationFrame(() => document.getElementById("invoice-editor")?.scrollIntoView({ behavior: "smooth", block: "start" }));
                       }}
@@ -1147,11 +1116,11 @@ export function ApiSandbox({ domain }: { domain: string }) {
                     {invoiceFormVisible && <div>
                     <section className="invoice-batch-config" aria-label="Dải hóa đơn dùng chung">
                       <div className="invoice-parameters-heading"><h3>Tham số request</h3>
-                      <label className="import-inline-check"><input type="checkbox" checked={serialVisible} aria-expanded={serialVisible} aria-controls="invoice-field-serial" onChange={(event) => { setShowSerial(event.target.checked); if (!event.target.checked) setInvoice({ ...invoice, serial: "" }); }} /><span>Điền Serial</span></label></div>
+                      <label className="import-inline-check"><input type="checkbox" checked={serialVisible} disabled={!!invoice.serial.trim()} aria-expanded={serialVisible} aria-controls="invoice-field-serial" onChange={(event) => setShowSerial(event.target.checked)} /><span>Xem Serial của dải</span></label></div>
                       <div className="form-grid" data-serial-visible={serialVisible}>
-                        <Field validationField="pattern" label="Pattern · Ký hiệu hóa đơn" xmlTag={null} help={IMPORT_FIELD_HELP.Pattern.rule}><input value={invoice.pattern} onChange={(event) => setInvoice({ ...invoice, pattern: event.target.value })} placeholder="Ví dụ: 1C26TAA" /></Field>
-                        <label className="field invoice-batch-range" id="invoice-field-specialInvoice"><span>Loại dải hóa đơn</span><StyledSelect value={invoice.specialInvoice} disabled={loading} onChange={(specialInvoice) => { setExplanation(null); setFocusedXml(null); setInvoices((current) => current.map((row) => applyInvoiceRange(row, specialInvoice))); }} options={[{ value: "0", label: "Dải thông thường" }, { value: "1", label: "Dải đặc thù: mua bán xe" }, { value: "2", label: "Dải đặc thù: dịch vụ vận chuyển" }, { value: "3", label: "Dải đặc thù: vận chuyển trên nền tảng TMĐT" }]} /><small>Cấu hình của dải · dùng chung cả gói · không gửi trong request</small></label>
-                        {serialVisible && <Field validationField="serial" label="Serial · Ký hiệu mẫu số" xmlTag={null} help={IMPORT_FIELD_HELP.Serial.rule}><input value={invoice.serial} onChange={(event) => setInvoice({ ...invoice, serial: event.target.value })} placeholder="Serial có thể để trống" /></Field>}
+                        <Field validationField="pattern" label="Pattern · Mẫu số / định danh dải" xmlTag={null} help={IMPORT_FIELD_HELP.Pattern.rule}><input value={invoice.pattern} readOnly /></Field>
+                        <label className="field invoice-batch-range" id="invoice-field-specialInvoice"><span>Nhóm hàng hóa đặc trưng của dải</span><StyledSelect value={invoice.specialInvoice} disabled onChange={() => {}} options={[...SPECIAL_INVOICE_TYPES]} /><small>Lấy từ specialInvoice của dải đã chọn. Đổi dải ở phần thiết lập.</small></label>
+                        {serialVisible && <Field validationField="serial" label="Serial · Ký hiệu" xmlTag={null} help={IMPORT_FIELD_HELP.Serial.rule}><input value={invoice.serial} readOnly placeholder="Dải không có ký hiệu riêng" /></Field>}
                       </div>
                     </section>
                     <section className="invoice-batch-manager" aria-label="Danh sách hóa đơn trong gói">
@@ -1266,7 +1235,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
                       </>
                     )}
                     <Field validationField="pattern"
-                      label="Pattern · Ký hiệu hóa đơn"
+                      label="Pattern · Mẫu số / định danh dải"
                       help="Tự trim và viết hoa. Bỏ cả Pattern/Serial: API chọn dải khả dụng năm hiện tại; truyền một trường: API tìm theo trường đó."
                     >
                       <input
@@ -1285,7 +1254,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
                       />
                     </Field>
                     <Field validationField="serial"
-                      label="Serial · Ký hiệu mẫu số"
+                      label="Serial · Ký hiệu"
                       help="Có thể để trống. Nếu truyền cùng Pattern thì hai giá trị phải khớp dải khả dụng."
                     >
                       <input
@@ -2095,27 +2064,50 @@ function InvoiceSetupWizard({
   onModeChange: (value: "single" | "multi") => void;
   onContinue: () => void;
 }) {
-  const keyOf = (strip: InvoiceStrip) => `${strip.pattern}|${strip.serial}|${strip.registerID ?? ""}`;
-  const rangeOptions = [
-    { value: "0", label: "Dải thông thường" },
-    { value: "1", label: "Dải mua bán xe" },
-    { value: "2", label: "Dải dịch vụ vận chuyển" },
-    { value: "3", label: "Dải vận chuyển trên nền tảng TMĐT" },
-  ].map((option) => ({ ...option, label: loading || error ? option.label : `${option.label} · ${rangeCounts[option.value] ?? 0} dải` }));
+  const keyOf = stripKey;
+  const rangeOptions = SPECIAL_INVOICE_TYPES.map((option) => ({ ...option, label: loading || error ? option.label : `${option.label} · ${rangeCounts[option.value] ?? 0} dải` }));
+  const formIssue = selectedStrip ? stripFormIssue(selectedStrip) : null;
+  const taxMode = selectedStrip ? stripVatMode(selectedStrip) : null;
   return <section className="invoice-setup-wizard" aria-label="Chọn dải hóa đơn trước khi nhập">
     <div className="invoice-setup-heading"><span className="invoice-setup-heading-icon"><Settings size={21} aria-hidden="true" /></span><div><span className="eyebrow">Bước 01 · Thiết lập trước khi nhập</span><h3>Thiết lập hóa đơn của bạn</h3><p>Chọn dải phát hành và kiểu mẫu thuế để bắt đầu nhập liệu.</p></div><span className="invoice-setup-badge">{complete ? <><Check size={13} /> Đã thiết lập</> : "Bắt đầu tại đây"}</span></div>
     <div className="invoice-setup-grid">
-      <label className="field"><span><b className="invoice-setup-step">1</b> Hóa đơn</span><StyledSelect value={documentType} placeholder="Chọn hóa đơn" onChange={(value) => onDocumentTypeChange(value as SetupDocumentType)} options={[{ value: "invoice", label: "Hóa đơn điện tử" }, { value: "receipt", label: "Biên lai / chứng từ TNCN" }]} /></label>
+      <label className="field"><span><b className="invoice-setup-step">1</b> Hóa đơn</span><StyledSelect value={documentType} placeholder="Chọn hóa đơn" onChange={(value) => onDocumentTypeChange(value as SetupDocumentType)} options={[...DOCUMENT_TYPES]} /></label>
       <label className="field"><span><b className="invoice-setup-step">2</b> Loại hóa đơn</span><StyledSelect value={rangeType} placeholder="Chọn loại hóa đơn" disabled={!documentType} onChange={onRangeTypeChange} options={rangeOptions} /></label>
-      <label className="field invoice-setup-strip"><span><b className="invoice-setup-step">3</b> Dải hóa đơn</span><StyledSelect searchable placeholder={loading ? "Đang tải dải hóa đơn…" : "Chọn dải hóa đơn"} searchPlaceholder="Tìm theo pattern hoặc serial" value={selectedStripKey} disabled={!documentType || !rangeType || loading || !strips.length} onChange={onStripChange} options={strips.map((strip) => ({ value: keyOf(strip), label: `${strip.pattern}${strip.serial ? ` · ${strip.serial}` : ""} · ${stripYear(strip.pattern) || "Không rõ năm"}`, keywords: `${strip.pattern} ${strip.serial}`, status: stripIsInUse(strip) ? "Đang sử dụng · ưu tiên" : strip.status === 3 ? "Hết/ngừng sử dụng" : `Trạng thái ${strip.status}`, tone: stripIsInUse(strip) ? "success" as const : undefined }))} /><small>Dải đang sử dụng được ưu tiên lên đầu.</small></label>
+      <label className="field invoice-setup-strip"><span><b className="invoice-setup-step">3</b> Dải hóa đơn</span><StyledSelect searchable placeholder={loading ? "Đang tải dải hóa đơn…" : "Chọn dải hóa đơn"} searchPlaceholder="Tìm theo pattern hoặc serial" value={selectedStripKey} disabled={!documentType || !rangeType || loading || !strips.length} onChange={onStripChange} options={strips.map((strip) => ({ value: keyOf(strip), label: `${strip.pattern}${strip.serial?.trim() ? ` · ${strip.serial}` : ""}${stripYear(strip.pattern) ? ` · ${stripYear(strip.pattern)}` : ""}`, keywords: `${strip.pattern} ${strip.serial ?? ""}`, status: stripStatusLabel(strip.status), tone: stripIsInUse(strip) ? "success" as const : strip.status === 3 ? "danger" as const : undefined }))} /><small>Số đếm gồm mọi dải API trả về, kể cả dải hết số hoặc đã hủy/ngừng dùng.</small></label>
     </div>
     {loading && <p className="invoice-setup-status">Đang tải danh sách dải hóa đơn…</p>}
     {error && <p className="invoice-setup-status is-error" role="alert">{error}</p>}
     {documentType && rangeType && !loading && !error && !strips.length && <p className="invoice-setup-status">Chưa có dải phù hợp với lựa chọn này.</p>}
-    {selectedStrip && <div className="invoice-setup-selected"><strong>{selectedStrip.pattern}{selectedStrip.serial ? ` · ${selectedStrip.serial}` : ""}</strong><span>Năm {stripYear(selectedStrip.pattern) || "chưa xác định"} · Số {selectedStrip.fromNo}–{selectedStrip.toNo || "chưa giới hạn"} · {stripIsInUse(selectedStrip) ? "đang dùng" : "chưa dùng"}</span>{(registeredTemplate?.NameInvoice || registeredTemplate?.Name || registeredTemplate?.TemplateName || templateDetail?.InvoiceName || templateDetail?.TempName) && <small>{registeredTemplate?.NameInvoice || registeredTemplate?.Name || templateDetail?.InvoiceName} · {registeredTemplate?.TemplateName || templateDetail?.TempName}</small>}</div>}
-    <div className="invoice-setup-tax"><div className="invoice-setup-tax-heading"><strong><b className="invoice-setup-step">4</b> Kiểu mẫu thuế</strong><span>Chọn cách áp dụng thuế cho hóa đơn.</span></div><div className="invoice-setup-tax-options" role="group" aria-label="Chọn kiểu mẫu thuế">{(["single", "multi"] as const).map((value) => <button key={value} type="button" className="invoice-setup-tax-option" aria-pressed={mode === value} onClick={() => onModeChange(value)}><span className="invoice-setup-radio">{mode === value && <span />}</span><span><strong>{value === "single" ? "Một thuế suất" : "Nhiều thuế suất"}</strong><small>{value === "single" ? "Dùng chung cho toàn bộ hóa đơn" : "Áp dụng riêng cho từng dòng hàng"}</small></span></button>)}</div></div>
-    <div className="invoice-setup-footer"><span>{selectedStrip ? "Đã sẵn sàng mở biểu mẫu nhập liệu." : "Chọn đủ thông tin để tiếp tục."}</span><button type="button" className="send-button invoice-setup-continue" disabled={!documentType || !rangeType || !selectedStrip || loading} onClick={onContinue}>{complete ? "Tiếp tục nhập hóa đơn" : "Tiếp tục: mở form nhập mới"}<ArrowUpRight size={16} aria-hidden="true" /></button></div>
+    {selectedStrip && <>
+      <div className="invoice-setup-selected"><strong>{selectedStrip.pattern}{selectedStrip.serial?.trim() ? ` · ${selectedStrip.serial}` : ""}</strong><span>{stripStatusLabel(selectedStrip.status)} · Số {selectedStrip.fromNo}–{selectedStrip.toNo}</span>{(registeredTemplate?.NameInvoice || registeredTemplate?.Name || registeredTemplate?.TemplateName || templateDetail?.InvoiceName || templateDetail?.TempName) && <small>{registeredTemplate?.NameInvoice || registeredTemplate?.Name || templateDetail?.InvoiceName} · {registeredTemplate?.TemplateName || templateDetail?.TempName}</small>}</div>
+      <InvoiceStripDetails strip={selectedStrip} />
+    </>}
+    {formIssue && <p className="invoice-setup-status is-error" role="status">{formIssue}</p>}
+    <div className="invoice-setup-tax"><div className="invoice-setup-tax-heading"><strong><b className="invoice-setup-step">4</b> Kiểu mẫu thuế của dải</strong><span>Được xác định theo invoiceType do API trả về.</span></div><div className="invoice-setup-tax-options" role="group" aria-label="Kiểu mẫu thuế của dải">{(["single", "multi"] as const).map((value) => <button key={value} type="button" className="invoice-setup-tax-option" disabled={!selectedStrip || taxMode !== value} aria-pressed={!!taxMode && mode === value} onClick={() => onModeChange(value)}><span className="invoice-setup-radio">{!!taxMode && mode === value && <span />}</span><span><strong>{value === "single" ? "Một thuế suất" : "Nhiều thuế suất"}</strong><small>{value === "single" ? "Dùng chung cho toàn bộ hóa đơn" : "Áp dụng riêng cho từng dòng hàng"}</small></span></button>)}</div></div>
+    <p className="invoice-setup-status">{selectedStrip ? taxMode ? `API xác định mẫu ${taxMode === "single" ? "một" : "nhiều"} thuế suất cho dải đã chọn.` : "API không phân loại thuế suất cho dải này (invoiceType = null)." : "Chọn dải để xác định mẫu thuế suất từ API."}</p>
+    <div className="invoice-setup-footer"><span>{formIssue ? "Dải này cần biểu mẫu nhập phù hợp." : selectedStrip ? "Đã sẵn sàng mở biểu mẫu nhập liệu." : "Chọn đủ thông tin để tiếp tục."}</span><button type="button" className="send-button invoice-setup-continue" disabled={!documentType || !rangeType || !selectedStrip || loading || !!formIssue} onClick={onContinue}>{complete ? "Tiếp tục nhập hóa đơn" : "Tiếp tục: mở form nhập mới"}<ArrowUpRight size={16} aria-hidden="true" /></button></div>
   </section>;
+}
+
+function InvoiceStripDetails({ strip }: { strip: InvoiceStrip }) {
+  const fields: Array<[string, string | number]> = [
+    ["Pattern · Mẫu số / định danh dải", strip.pattern],
+    ["Serial · Ký hiệu", strip.serial?.trim() || "Không có ký hiệu riêng"],
+    ["Trạng thái", stripStatusLabel(strip.status)],
+    ["Mẫu thuế suất", strip.invoiceType === 0 ? "Một thuế suất (0)" : strip.invoiceType === 1 ? "Nhiều thuế suất (1)" : "API không phân loại (null)"],
+    ["Nhóm hàng hóa đặc trưng", SPECIAL_INVOICE_TYPES.find((item) => item.value === String(strip.specialInvoice))?.label ?? `Nhóm ${strip.specialInvoice}`],
+    ["Hóa đơn máy tính tiền", strip.isCashRegisterInv === true ? "Có" : strip.isCashRegisterInv === false ? "Không" : "Chưa có giá trị"],
+    ["Mã CQT liên quan hóa đơn máy tính tiền", strip.cashRegisterTaxAuthorityCode?.trim() || "Chưa có mã"],
+    ["Tài khoản được gán cho dải", strip.userNames?.split(",").map((name) => name.trim()).filter(Boolean).join(", ") || "Chưa có"],
+    ["Số bắt đầu / số kết thúc", `${strip.fromNo} / ${strip.toNo}`],
+    ["Số lượng của dải (quantity)", strip.quantity],
+    ["Số hiện tại đã cấp / ghi nhận (currentNo)", strip.currentNo],
+    ["currentUsed = currentNo − fromNo + 1", strip.currentUsed],
+    ["Ngày bắt đầu sử dụng", strip.startDate?.split("T")[0] || "Chưa có"],
+    ["ID thông báo phát hành (publishID)", strip.publishID === 0 ? "0 · response không có ID liên kết" : strip.publishID],
+    ["ID đăng ký mẫu (registerID)", strip.registerID],
+  ];
+  return <details className="invoice-strip-details"><summary>Chi tiết dữ liệu dải</summary><dl>{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><p>currentNo và currentUsed không phải số hóa đơn phát hành thành công. Nhiều dải có thể dùng chung registerID.</p><p>API chưa gán comId và config: giá trị mặc định 0 / null không phản ánh ID công ty hoặc cấu hình thực tế.</p></details>;
 }
 
 const FIELD_ISSUE_LABELS: Array<[string, string]> = [

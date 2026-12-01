@@ -1,13 +1,13 @@
 // Field descriptions transcribed from the supplied HTML reference; stored as plain text.
 export const IMPORT_FIELD_HELP: Record<string, { web: string; rule: string; error: string }> = {
   "Pattern": {
-    "web": "Ký hiệu mẫu số hóa đơn (ô chọn dải)",
-    "rule": "Ký hiệu đầy đủ của dải, 7 ký tự, ví dụ 1C26TAA: số 1 là loại hóa đơn GTGT, C có mã, 26 là năm, TAA là ký hiệu. Chỉ cần gửi khi công ty có nhiều dải.",
-    "error": "Năm trong ký hiệu (ký tự 3–4) khác năm của ArisingDate thì bị từ chối."
+    "web": "Mẫu số / định danh dải (ô chọn dải)",
+    "rule": "Định danh dải do API trả về, ví dụ 03/TNCN hoặc 2C25TAA. Một số loại lưu gộp ký hiệu trong Pattern; không áp độ dài 7 ký tự cho mọi loại dải.",
+    "error": "Với Pattern TT78 có mã năm, năm phải khớp ArisingDate. Dùng đúng định danh của dải đã đăng ký."
   },
   "Serial": {
-    "web": "(ô Ký hiệu, ẩn trên web)",
-    "rule": "Theo tài liệu, ký hiệu mẫu số của dải, ví dụ 1. Để trống thì không đưa vào request.",
+    "web": "Ký hiệu",
+    "rule": "Ký hiệu của dải, ví dụ CT/26E. Có thể rỗng khi thông tin đã lưu gộp trong Pattern. Để trống thì không đưa vào request.",
     "error": ""
   },
   "Ikey": {

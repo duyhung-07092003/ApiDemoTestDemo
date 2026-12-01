@@ -32,7 +32,7 @@ function load(filename) {
 
 async function main() {
   const cases = [
-    ["invoice-strip/getStripsInfo", "GET", "POST", ""],
+    ["invoice-strip/getStripsInfo", "POST", "POST", ""],
     ["company/getRegister", "POST", "POST", ""],
     ["category/getregistertemp", "GET", "GET", "?pattern=1C26TAA"],
   ];
