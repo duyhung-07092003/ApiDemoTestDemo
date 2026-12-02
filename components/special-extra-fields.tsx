@@ -1,5 +1,7 @@
 "use client";
 
+import { StyledSelect } from "./styled-select";
+
 const EXTRA_CHOICES: Record<string, readonly (readonly [string, string])[]> = {
   LTSan: [["1", "1 · Ô tô"], ["2", "2 · Mô tô / xe máy"]],
   TTTSan: [["0", "0"], ["1", "1"]],
@@ -42,6 +44,6 @@ export function SpecialExtraFields({ type, value, onChange, reference = false, f
       onChange(JSON.stringify(next));
   };
   return <div className="special-extra-fields">{keys.map(([key, label]) => { const required = label.endsWith(" *"); const text = required ? label.slice(0, -2) : label; const field = fieldPrefix ? `${fieldPrefix}.${key}` : undefined; const messages = issues.filter(issue => issue.field === field); return <label id={field ? `invoice-field-${encodeURIComponent(field)}` : undefined} className="field" key={key} data-invalid={messages.length > 0 || undefined}><span><span className="field-label-text">{text} · {key}</span>{required && <span className="field-label-suffix"><b className="required-star">*</b></span>}</span>
-    {EXTRA_CHOICES[key] ? <select data-extra-key={key} aria-invalid={messages.length > 0 || undefined} value={String(obj[key] ?? "")} onChange={event => updateExtra(key, event.target.value)}><option value="">Chọn {text.toLowerCase()}…</option>{EXTRA_CHOICES[key].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select> : <input data-extra-key={key} aria-invalid={messages.length > 0 || undefined} value={String(obj[key] ?? "")} onChange={event => updateExtra(key, event.target.value)} />}
+    {EXTRA_CHOICES[key] ? <StyledSelect className="extra-value-select" popupClassName="extra-choice-popup" value={String(obj[key] ?? "")} placeholder="Chọn giá trị…" onChange={value => updateExtra(key, value)} options={[{ value: "", label: "Chưa chọn" }, ...EXTRA_CHOICES[key].map(([value, label]) => ({ value, label }))]} /> : <input data-extra-key={key} aria-invalid={messages.length > 0 || undefined} value={String(obj[key] ?? "")} onChange={event => updateExtra(key, event.target.value)} />}
     {messages.length > 0 && <div className="field-validation-messages">{messages.map((issue, i) => <small className="field-validation-message" key={i}>{issue.message}</small>)}</div>}</label>; })}</div>;
 }

@@ -18,6 +18,9 @@
 .sandbox-shell[data-theme] .product-special-extra > strong { color: var(--ui-accent); }
 .sandbox-shell[data-theme] .special-extra-fields { background: var(--ui-input); border-color: var(--ui-accent-line); }
 .sandbox-shell[data-theme] .special-extra-fields .field > span { color: var(--ui-text); }
+.sandbox-shell .special-extra-fields .field .extra-value-select { border-radius: 12px; padding-inline: 12px; min-height: 40px; }
+.extra-choice-popup { border-radius: 12px; padding: 6px; }
+.extra-choice-popup .styled-select-item { border-radius: 8px; }
 .sandbox-shell[data-sidebar-open="false"] { grid-template-columns: minmax(0, 1fr); }
 .sandbox-shell .sidebar[hidden] { display: none; }
 .sandbox-shell .sidebar-toggle { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; }
