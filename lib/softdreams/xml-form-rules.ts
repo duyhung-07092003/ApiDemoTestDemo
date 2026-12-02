@@ -40,7 +40,7 @@ export function xmlFormIssues(invoice: Element, wrapper: Element, options: XmlOp
   const fees = children(invoice, "InvoiceFees")[0];
   data.fees = (fees ? children(fees, "InvoiceFee") : []).map((node) => ({ name: value(node, "Name"), amount: value(node, "Amount"), feeRate: value(node, "FeeRate"), vatRate: value(node, "VATRate"), vatRateOther: value(node, "VATRateOther"), vatAmount: value(node, "VATAmount"), totalCharge: value(node, "TotalCharge") }));
   const hasInvoiceVatRate = value(invoice, "VATRate") !== "";
-  return invoiceIssues(data).filter((issue) => !(!hasInvoiceVatRate && ["vatRate", "vatRateOther"].includes(issue.field))).map((issue) => {
+  return invoiceIssues(data).filter((issue) => !(!hasInvoiceVatRate && ["vatRate", "vatRateOther"].includes(issue.field)) && !(options.operation === "replacement" && (issue.field === "listAttachNum" || issue.field === "products" && issue.message.startsWith("Chiết khấu vượt")))).map((issue) => {
     const product = /^products\[(\d+)\](?:\.(.+))?$/.exec(issue.field);
     const fee = /^fees\[(\d+)\]\.(.+)$/.exec(issue.field);
     const issuePath = product ? path + "/Products/Product[" + (Number(product[1]) + 1) + "]" + (product[2] ? "/" + (product[2].startsWith("extra.") ? "Extra/" + product[2].slice(6) : productTags[product[2]] ?? product[2]) : "")

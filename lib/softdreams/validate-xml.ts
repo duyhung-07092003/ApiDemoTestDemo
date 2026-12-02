@@ -3,8 +3,9 @@ import { isApiNumber } from "./api-number";
 import { amountInWordsVnd } from "./amount-in-words";
 import { vat8SnapshotWarning } from "./vat8-snapshot";
 import { roundInvoiceMoney } from "./multi-vat";
+import { initialReplacement, replacementParameterIssues, type ReplacementOptions } from "./replacement-invoice";
 export type XmlIssue = { level: "error" | "warning"; path: string; message: string; suggestion: string };
-export type XmlOptions = { household: boolean; businessCustomer: boolean; specialGoods: boolean; api?: string; profile?: string; specialInvoice?: string; pattern?: string; serial?: string; vatMode?: "single" | "multi" };
+export type XmlOptions = { household: boolean; businessCustomer: boolean; specialGoods: boolean; api?: string; profile?: string; specialInvoice?: string; pattern?: string; serial?: string; vatMode?: "single" | "multi"; operation?: "replacement" };
 export type XmlReport = { issues: XmlIssue[]; invoices: number; formatted: string; normalizedXml?: string; extractedFromRequest?: boolean };
 const children = (node: Element, name: string) => Array.from(node.children).filter((child) => child.tagName === name);
 const text = (node: Element, name: string) => children(node, name)[0]?.textContent?.trim() || "";
@@ -20,6 +21,25 @@ export function validateXmlDocument(document: Document, options: XmlOptions): Xm
   const error = (path: string, message: string, suggestion: string) => add("error", path, message, suggestion);
   const warn = (path: string, message: string, suggestion: string) => add("warning", path, message, suggestion);
   const root = document.documentElement;
+  if (options.api === "replace-invoice") {
+    const issue = (path: string, message: string): XmlIssue => ({ level: "error", path, message, suggestion: "Đối chiếu XML gốc ReplaceInv và các tham số replaceInvoice." });
+    if (!root || root.tagName !== "ReplaceInv" || root.namespaceURI) return { issues: [issue("/", "XML thay thế phải có gốc ReplaceInv, không có Invoices/Inv.")], invoices: 0, formatted: "" };
+    const adapted = document.implementation.createDocument(null, "Invoices");
+    const wrapper = adapted.createElement("Inv"), invoice = adapted.createElement("Invoice");
+    wrapper.appendChild(invoice); adapted.documentElement.appendChild(wrapper);
+    for (const child of Array.from(root.children)) if (!["AdjustReplaceReasonCode", "ProcessInvNote", "key"].includes(child.tagName)) invoice.appendChild(adapted.importNode(child, true));
+    if (!text(root, "Ikey") && text(root, "key")) { const key = adapted.createElement("Ikey"); key.textContent = text(root, "key"); invoice.appendChild(key); }
+    const report = validateXmlDocument(adapted, { ...options, api: "invoice", operation: "replacement" });
+    report.issues = report.issues.filter(item => !item.message.includes("CheckVAT8")).map(item => ({ ...item, path: item.path.replace("/Invoices/Inv[1]/Invoice", "/ReplaceInv") }));
+    const reason = text(root, "AdjustReplaceReasonCode"), invNo = text(root, "InvNo");
+    for (const name of ["AdjustReplaceReasonCode", "ProcessInvNote", "key"]) if (children(root, name).length > 1) report.issues.unshift(issue("/ReplaceInv/" + name, "Thẻ " + name + " bị lặp."));
+    if (reason && (!/^\d{1,2}$/.test(reason) || ![0, 4, 13, 14].includes(Number(reason)))) report.issues.unshift(issue("/ReplaceInv/AdjustReplaceReasonCode", "Mã lý do không hợp lệ hoặc không tồn tại trong danh mục quy định của Cơ quan Thuế."));
+    if (invNo && (!/^\+?\d+$/.test(invNo) || Number(invNo) <= 0 || !Number.isSafeInteger(Number(invNo)))) report.issues.unshift(issue("/ReplaceInv/InvNo", "InvNo phải là số nguyên dương."));
+    if (!children(root, "VATAmount").length) report.issues.unshift(issue("/ReplaceInv/VATAmount", "Thiếu thẻ VATAmount bắt buộc của XSD thay thế."));
+    if (invNo) report.issues.push({ level: "warning", path: "/ReplaceInv/InvNo", message: "Chỉ dùng khi công ty bật InsertToStrip, nếu không API trả 412.", suggestion: "Xác minh cấu hình công ty trước khi gọi thật." });
+    report.issues.push({ level: "warning", path: "/Request", message: "XML không xác minh được Ikey/RelatedInvoice gốc, HSM, trạng thái gốc/CQT hoặc quyền ký. Sandbox không gửi replaceInvoice.", suggestion: "Kiểm tra thông tin hóa đơn gốc trong JSON request; thuế 8% đối chiếu theo ngày gốc." });
+    return report;
+  }
   const vatMode = options.vatMode ?? "single";
   if (!root || root.tagName !== "Invoices" || root.namespaceURI) {
     error("/", "Thẻ gốc phải là Invoices và không có namespace.", "Dùng <Invoices><Inv><Invoice>...</Invoice></Inv></Invoices>.");
@@ -248,19 +268,21 @@ export function validateXmlDocument(document: Document, options: XmlOptions): Xm
 
 export function validateXmlData(source: string, options: XmlOptions): XmlReport {
   const fail = (message: string, suggestion: string): XmlReport => ({ issues: [{ level: "error", path: "/", message, suggestion }], invoices: 0, formatted: "" });
-  if (options.api && options.api !== "invoice") return fail("Chưa có bộ quy tắc nghiệp vụ cho API đã chọn.", "Tài liệu hiện tại chỉ mô tả importInvoice. Cần bổ sung nghiệp vụ riêng cho API này.");
+  if (options.api && !["invoice", "replace-invoice"].includes(options.api)) return fail("Chưa có bộ quy tắc nghiệp vụ cho API đã chọn.", "Chọn importInvoice hoặc replaceInvoice.");
   if (options.profile && !["tt78", "receipt"].includes(options.profile)) return fail("Loại mẫu chưa được hỗ trợ kiểm tra.", "Chọn đúng loại mẫu có bộ quy tắc hoặc bổ sung tài liệu XML riêng.");
   if (!source.trim()) return fail("Chưa nhập XmlData.", "Dán XML bắt đầu bằng <Invoices>.");
   const unescapeTagSlashes = (value: string) => value.replace(/\\([<>])/g, "$1");
   let input = unescapeTagSlashes(source.trim().replace(/^\uFEFF/, ""));
   let extractedFromRequest = false;
+  let replacementParameters: ReplacementOptions | undefined;
   const requestLine = /^(?:POST|PUT|PATCH|GET)\s+\S+/i.test(input);
   if (requestLine) {
     const line = input.split(/\r?\n/)[0];
     const match = /^(\S+)\s+(\S+)/.exec(line);
     try {
       const url = new URL(match![2], "https://validator.local");
-      if (match![1].toUpperCase() !== "POST" || url.pathname.toLowerCase().replace(/\/$/, "") !== "/api/publish/importinvoice") return fail("Request không khớp API importInvoice đã chọn.", "Dùng POST /api/publish/importInvoice hoặc chọn đúng API cần kiểm tra.");
+      const expected = options.api === "replace-invoice" ? "/api/business/replaceinvoice" : "/api/publish/importinvoice";
+      if (match![1].toUpperCase() !== "POST" || url.pathname.toLowerCase().replace(/\/$/, "") !== expected) return fail("Request không khớp API đã chọn.", "Dùng đúng phương thức POST và đường dẫn của API đang kiểm tra.");
     } catch { return fail("URL request không hợp lệ.", "Kiểm tra dòng POST và URL đầu request."); }
   }
   if (!input.startsWith("<")) {
@@ -277,6 +299,18 @@ export function validateXmlData(source: string, options: XmlOptions): XmlReport 
       const requestBody: unknown = JSON.parse(jsonText);
       if (requestBody && typeof requestBody === "object" && !Array.isArray(requestBody) && typeof (requestBody as Record<string, unknown>).XmlData === "string") {
         const payload = requestBody as Record<string, unknown>;
+        if (options.api === "replace-invoice") {
+          for (const key of ["CreateDocument", "DeleteIkey"]) if (payload[key] !== undefined && typeof payload[key] !== "boolean") return fail(key + " phải là boolean.", "Dùng true hoặc false, không đặt trong dấu ngoặc kép.");
+          if (payload.Attachment !== undefined && typeof payload.Attachment !== "string") return fail("Attachment phải là chuỗi theo form sandbox.", "Xác minh định dạng Attachment với máy chủ nếu cần cấu trúc khác.");
+          if (payload.Ikey !== undefined && typeof payload.Ikey !== "string") return fail("Ikey hóa đơn gốc phải là chuỗi.", "Sửa Ikey trong JSON request.");
+          const related = payload.RelatedInvoice;
+          if (related !== undefined && (!related || typeof related !== "object" || Array.isArray(related))) return fail("RelatedInvoice phải là đối tượng.", "Điền thông tin hóa đơn gốc ngoài hệ thống.");
+          const r = (related ?? {}) as Record<string, unknown>;
+          for (const key of ["Pattern", "Serial", "ArisingDate"]) if (r[key] !== undefined && typeof r[key] !== "string") return fail("RelatedInvoice." + key + " phải là chuỗi.", "Sửa kiểu dữ liệu của trường.");
+          for (const key of ["No", "RelatedType"]) if (related && (typeof r[key] !== "number" || !Number.isInteger(r[key]))) return fail("RelatedInvoice." + key + " phải là số nguyên JSON.", "Không đặt số nguyên trong dấu ngoặc kép.");
+          replacementParameters = { ...initialReplacement, reasonCode: "", originalIkey: String(payload.Ikey ?? ""), external: !String(payload.Ikey ?? "").trim() && !!related,
+            related: { pattern: String(r.Pattern ?? ""), serial: String(r.Serial ?? ""), no: String(r.No ?? ""), date: String(r.ArisingDate ?? "").replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, "$3-$2-$1"), type: String(r.RelatedType ?? "") } };
+        }
         if (payload.Pattern !== undefined && typeof payload.Pattern !== "string") return fail("Pattern phải là chuỗi.", "Sửa Pattern trong JSON request.");
         if (payload.Serial !== undefined && typeof payload.Serial !== "string") return fail("Serial phải là chuỗi.", "Sửa Serial trong JSON request.");
         if (payload.Convert !== undefined && ![0, 1].includes(payload.Convert as number)) return fail("Convert chỉ nhận số 0 hoặc 1.", "Sửa Convert trong JSON request.");
@@ -297,5 +331,7 @@ export function validateXmlData(source: string, options: XmlOptions): XmlReport 
   const document = new DOMParser().parseFromString(input, "application/xml");
   const parseError = document.querySelector("parsererror");
   if (parseError) return fail("XML sai cú pháp: " + (parseError.textContent || "").slice(0, 1000), "Sửa thẻ đóng/mở, ký tự & hoặc CDATA ở vị trí trình phân tích thông báo.");
-  return { ...validateXmlDocument(document, options), normalizedXml: input, extractedFromRequest };
+  const report = validateXmlDocument(document, options);
+  if (replacementParameters) report.issues.unshift(...replacementParameterIssues(replacementParameters, text(document.documentElement, "Ikey")).map(issue => ({ level: "error" as const, path: "/Request/" + issue.field, message: issue.message, suggestion: "Sửa thông tin hóa đơn gốc trong JSON request." })));
+  return { ...report, normalizedXml: input, extractedFromRequest };
 }

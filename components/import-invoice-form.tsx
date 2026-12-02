@@ -21,10 +21,11 @@ const PAYMENT_METHODS = ["Tiền mặt", "Chuyển khoản", "Tiền mặt/Chuy�
 type InvoiceTextKey = { [K in keyof InvoiceInput]: InvoiceInput[K] extends string ? K : never }[keyof InvoiceInput];
 const currencies = ["VND – đồng", "USD – đô la Mỹ", "EUR – Euro", "JPY – Yên", "GBP – bảng Anh", "SGD – đô la Sing", "MYR – đô la Malaysia", "HKD – đô la Hồng Kông", "KRW – Won", "AUD – đô la Úc", "NOK – đô la Na-uy"];
 
-export function ImportInvoiceForm({ value, onChange, issues, explanation, onCloseExplanation, mode }: {
+export function ImportInvoiceForm({ value, onChange, issues, explanation, onCloseExplanation, mode, warnings: customWarnings, rootTag = "Invoice" }: {
   value: InvoiceInput; onChange: (value: InvoiceInput) => void; issues: Issue[];
   explanation: XmlSelection | null; onCloseExplanation: () => void;
   mode: "single" | "multi";
+  warnings?: Issue[]; rootTag?: "Invoice" | "ReplaceInv";
 }) {
   const [requiredOnly, setRequiredOnly] = useState(false);
   const [customPayment, setCustomPayment] = useState(!PAYMENT_METHODS.includes(value.payment));
@@ -32,7 +33,7 @@ export function ImportInvoiceForm({ value, onChange, issues, explanation, onClos
   const [extraBuyer, setExtraBuyer] = useState(false);
   const [wordError, setWordError] = useState("");
   const [wordsEdited, setWordsEdited] = useState(value.amountInWordsEdited);
-  const warnings = htmlFormWarnings(value, mode);
+  const warnings = customWarnings ?? htmlFormWarnings(value, mode);
   const totals = calculateInvoice(value);
   const multiLineTotals = multiVatLineTotals(value);
   const multiTotalsMismatch = mode === "multi" && [
@@ -82,7 +83,7 @@ export function ImportInvoiceForm({ value, onChange, issues, explanation, onClos
   const input = (key: InvoiceTextKey, maxLength?: number) => <input value={value[key]} maxLength={maxLength} onChange={(event) => update(key, event.target.value)} />;
   return <div className="import-content-form">
     {selectedExplanation && <aside className="import-formula" role="status"><button type="button" className="subtle-button" aria-label="Đóng giải thích" onClick={onCloseExplanation}>×</button><strong>{selectedExplanation.field} · {selectedExplanation.where}</strong><p className="import-formula-expression">{selectedExplanation.formula}</p><p>Đang nhập: <b>{format(selectedExplanation.actual)}</b>{selectedExplanation.expected !== undefined && <> · Đối chiếu: <b>{format(selectedExplanation.expected)}</b></>}</p>{selectedExplanation.matches !== undefined && <p className={selectedExplanation.matches ? "formula-matches" : "formula-differs"}>{selectedExplanation.matches ? "Khớp công thức gợi ý" : "Lệch so với công thức gợi ý · kiểm tra lại chứng từ"}</p>}<p>{selectedExplanation.note}</p></aside>}
-    <div className="import-section-heading"><h3>Hóa đơn (<code>&lt;Invoice&gt;</code>)</h3></div>
+    <div className="import-section-heading"><h3>{rootTag === "ReplaceInv" ? "Hóa đơn thay thế" : "Hóa đơn"} (<code>&lt;{rootTag}&gt;</code>)</h3></div>
     {warnings.length > 0 && <aside className="vat-form-warnings" role="status"><strong>Cảnh báo đối chiếu · vẫn có thể gửi API</strong><ul>{warnings.map((warning, index) => <li key={index}>{warning.message}</li>)}</ul></aside>}
     {mode === "multi" && <label className="import-inline-check"><input type="checkbox" checked={value.sendDefaultVatRate} onChange={(event) => update("sendDefaultVatRate", event.target.checked)} />Gửi VATRate mặc định ở cấp hóa đơn (tùy chọn; dòng không Feature có thể kế thừa)</label>}
     <label className="import-inline-check"><input type="checkbox" checked={requiredOnly} onChange={(event) => setRequiredOnly(event.target.checked)} />Chỉ hiện các trường bắt buộc (ẩn ô tùy chọn cho gọn)</label>

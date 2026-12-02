@@ -21,7 +21,7 @@ export function XmlValidator({ currentXml, currentContext }: { currentXml: strin
     <section className="response-card xml-validator" id="xml-validator" aria-labelledby="xml-validator-heading">
       <h3 className="xml-validator-summary" id="xml-validator-heading">
         <span className="xml-validator-icon"><ClipboardCheck size={20} /></span>
-        <span>Kiểm tra dữ liệu hóa đơn<small>{options.api === "invoice" ? "importInvoice" : options.api} · {options.profile === "receipt" ? "Receipt" : options.vatMode === "multi" ? "TT78 nhiều thuế" : "TT78 một thuế"} · XML Validator</small></span>
+        <span>Kiểm tra dữ liệu hóa đơn<small>{options.api === "invoice" ? "importInvoice" : options.api === "replace-invoice" ? "replaceInvoice" : options.api} · {options.profile === "receipt" ? "Receipt" : options.vatMode === "multi" ? "TT78 nhiều thuế" : "TT78 một thuế"} · XML Validator</small></span>
         <span className="xml-validator-badge">Kiểm tra tại máy</span>
       </h3>
       <div className="xml-validator-content">

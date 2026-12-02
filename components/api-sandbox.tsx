@@ -47,10 +47,12 @@ import { recalculateMultiVatProduct, syncMultiVatInvoice } from "@/lib/softdream
 import { InvoiceIssuesPopup } from "./invoice-issues-popup";
 import { switchVatForm } from "@/lib/softdreams/vat-form";
 import { applyInvoiceRange } from "@/lib/softdreams/invoice-range";
+import { ReplacementSandbox, type ReplacementPreview } from "./replacement-sandbox";
 import { SPECIAL_INVOICE_TYPES, filterStripsByStatus, stripDocumentType, stripYear, stripIsInUse, stripStatusLabel, stripKey, stripVatMode, templateVatMode, stripFormIssue, stripRangeCounts, type InvoiceStrip, type RegisteredTemplate } from "@/lib/softdreams/invoice-strips";
 
 type TemplateId =
   | "invoice"
+  | "replace-invoice"
   | "adjust-invoice"
   | "external-digest"
   | "lookup-invoices";
@@ -90,6 +92,11 @@ const templates: {
     id: "invoice",
     name: "Import hóa đơn",
     ...SOFTDREAMS_APIS.invoice,
+  },
+  {
+    id: "replace-invoice",
+    name: "Thay thế và phát hành · Ký số thật (chỉ dựng request)",
+    ...SOFTDREAMS_APIS["replace-invoice"],
   },
   {
     id: "adjust-invoice",
@@ -229,6 +236,7 @@ function findRawXmlValueRange(requestText: string, xmlText: string) {
 export function ApiSandbox({ domain }: { domain: string }) {
   const [workspaceView, setWorkspaceView] = useState<"request" | "xml">("request");
   const [template, setTemplate] = useState<TemplateId>("invoice");
+  const [replacementPreview, setReplacementPreview] = useState<ReplacementPreview | null>(null);
   const [templateOpen, setTemplateOpen] = useState(false);
   const templateTriggerRef = useRef<HTMLButtonElement>(null);
   const templateOptionRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -571,6 +579,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
   }
 
   async function sendRequest() {
+    if (template === "replace-invoice") return;
     if (!invoiceFormVisible) return;
     setError("");
     setResult(null);
@@ -943,7 +952,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
           <div className="section-top">
             <div><h2>Kiểm tra XML hóa đơn</h2><p>Dán XmlData và xem lỗi theo từng thẻ trước khi gửi API.</p></div>
           </div>
-          <XmlValidator currentXml={xmlBody} currentContext={{ api: template, profile: invoice.profile, specialInvoice: invoice.specialInvoice, pattern: invoice.pattern, serial: invoice.serial, vatMode: invoiceMode }} />
+          <XmlValidator currentXml={template === "replace-invoice" ? replacementPreview?.xml ?? "" : xmlBody} currentContext={{ api: template, profile: template === "replace-invoice" ? "tt78" : invoice.profile, specialInvoice: template === "replace-invoice" ? replacementPreview?.specialInvoice : invoice.specialInvoice, pattern: template === "replace-invoice" ? replacementPreview?.pattern : invoice.pattern, serial: template === "replace-invoice" ? replacementPreview?.serial : invoice.serial, vatMode: template === "replace-invoice" ? replacementPreview?.vatMode : invoiceMode }} />
         </div>
         <div id="request-workspace-panel-request" role="tabpanel" aria-labelledby="request-workspace-tab-request" className="content" hidden={workspaceView !== "request"}>
           {/* ── Template picker ── */}
@@ -1050,7 +1059,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
           </section>
 
           {/* Full-width setup above the input and request columns. */}
-          <div className="builder-layout-v2 builder-split">
+          {template === "replace-invoice" ? <ReplacementSandbox domain={domain} onPreview={setReplacementPreview} /> : <div className="builder-layout-v2 builder-split">
 
             {template === "invoice" && <fieldset className="invoice-setup-panel" disabled={loading}>
                 <InvoiceSetupWizard
@@ -2041,6 +2050,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
             </div>
           </div>
 
+          }
           <footer className="page-footer">
             <span>
               RequestLab <span className="footer-dot">·</span> API testing
