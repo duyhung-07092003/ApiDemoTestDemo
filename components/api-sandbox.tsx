@@ -493,7 +493,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
       while (details) { details.open = true; details = details.parentElement?.closest("details") ?? null; }
       field.setAttribute("data-issue-focused", "true");
       field.scrollIntoView({ behavior: "smooth", block: "center" });
-      field.querySelector<HTMLElement>('input:not([type="hidden"]):not([readonly]), textarea, .styled-select-trigger, .date-picker-trigger')?.focus({ preventScroll: true });
+      field.querySelector<HTMLElement>('input:not([type="hidden"]):not([readonly]), select, textarea, .styled-select-trigger, .date-picker-trigger')?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
   }, [pendingIssueFocus, selectedInvoice]);

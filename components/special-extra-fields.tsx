@@ -1,5 +1,11 @@
 "use client";
 
+const EXTRA_CHOICES: Record<string, readonly (readonly [string, string])[]> = {
+  LTSan: [["1", "1 · Ô tô"], ["2", "2 · Mô tô / xe máy"]],
+  TTTSan: [["0", "0"], ["1", "1"]],
+  XXu: [["0", "0 · Trong nước"], ["1", "1 · Nhập khẩu"]],
+};
+
 export function SpecialExtraFields({ type, value, onChange, reference = false, fieldPrefix, issues = [] }: { type: string; value: string; onChange: (value: string) => void; reference?: boolean; fieldPrefix?: string; issues?: { field: string; message: string }[] }) {
   let obj: Record<string, unknown> = {};
   try { const parsed = JSON.parse(value || "{}"); if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error(); obj = parsed; }
@@ -23,17 +29,19 @@ export function SpecialExtraFields({ type, value, onChange, reference = false, f
   ];
   else if (type === "2") keys = [["BKSPTVChuyen", "Biển kiểm soát phương tiện *"]];
   else if (type === "3") keys = [["TNGHang", "Tên người gửi hàng *"], ["DCNGHang", "Địa chỉ người gửi *"], ["MSTNGHang", "MST người gửi *"], ["MDDNGHang", "Mã định danh người gửi *"]];
-  return <div className="special-extra-fields">{keys.map(([key, label]) => { const required = label.endsWith(" *"); const text = required ? label.slice(0, -2) : label; const field = fieldPrefix ? `${fieldPrefix}.${key}` : undefined; const messages = issues.filter(issue => issue.field === field); return <label id={field ? `invoice-field-${encodeURIComponent(field)}` : undefined} className="field" key={key} data-invalid={messages.length > 0 || undefined}><span><span className="field-label-text">{text} · {key}</span>{required && <span className="field-label-suffix"><b className="required-star">*</b></span>}</span>
-    <input data-extra-key={key} aria-invalid={messages.length > 0 || undefined} value={String(obj[key] ?? "")} onChange={(e) => {
+  const updateExtra = (key: string, value: string) => {
       const next = { ...obj };
-      if (e.target.value === "") delete next[key]; else next[key] = e.target.value;
+      if (value === "") delete next[key]; else next[key] = value;
       if (key === "XXu") {
         delete next.SSPKTCLXXuong;
         delete next.SGCNATKThuat;
       }
-      if (key === "TTTSan" && e.target.value !== "1") {
+      if (key === "TTTSan" && value !== "1") {
         for (const vehicleKey of ["MNSXuat", "TLTSDKy", "NSXuat", "TTMai", "TNHieu", "KLXe", "TTLVHCSuat", "TTai", "SCNgoi", "SBKSoat"]) delete next[vehicleKey];
       }
       onChange(JSON.stringify(next));
-    }} />{messages.length > 0 && <div className="field-validation-messages">{messages.map((issue, i) => <small className="field-validation-message" key={i}>{issue.message}</small>)}</div>}</label>; })}</div>;
+  };
+  return <div className="special-extra-fields">{keys.map(([key, label]) => { const required = label.endsWith(" *"); const text = required ? label.slice(0, -2) : label; const field = fieldPrefix ? `${fieldPrefix}.${key}` : undefined; const messages = issues.filter(issue => issue.field === field); return <label id={field ? `invoice-field-${encodeURIComponent(field)}` : undefined} className="field" key={key} data-invalid={messages.length > 0 || undefined}><span><span className="field-label-text">{text} · {key}</span>{required && <span className="field-label-suffix"><b className="required-star">*</b></span>}</span>
+    {EXTRA_CHOICES[key] ? <select data-extra-key={key} aria-invalid={messages.length > 0 || undefined} value={String(obj[key] ?? "")} onChange={event => updateExtra(key, event.target.value)}><option value="">Chọn {text.toLowerCase()}…</option>{EXTRA_CHOICES[key].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select> : <input data-extra-key={key} aria-invalid={messages.length > 0 || undefined} value={String(obj[key] ?? "")} onChange={event => updateExtra(key, event.target.value)} />}
+    {messages.length > 0 && <div className="field-validation-messages">{messages.map((issue, i) => <small className="field-validation-message" key={i}>{issue.message}</small>)}</div>}</label>; })}</div>;
 }
