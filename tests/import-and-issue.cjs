@@ -1,0 +1,30 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs"), path = require("node:path"), vm = require("node:vm"), ts = require("typescript");
+const cache = new Map();
+function load(file) {
+  file = path.resolve(file);
+  if (cache.has(file)) return cache.get(file);
+  const module = { exports: {} }; cache.set(file, module.exports);
+  const code = ts.transpileModule(fs.readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const localRequire = name => load(name.startsWith("@/") ? name.slice(2) + ".ts" : path.resolve(path.dirname(file), name + ".ts"));
+  vm.runInNewContext(code, { module, exports: module.exports, require: localRequire, structuredClone });
+  return module.exports;
+}
+const { initialInvoice } = load("lib/softdreams/invoice.ts");
+const { issueBody, issueInvoiceIssues, issueWarnings } = load("lib/softdreams/import-and-issue.ts");
+const first = { ...structuredClone(initialInvoice), ikey: "AUTO_ISSUE_0001", issueInvNo: "", pattern: "1C26TAA" };
+const second = { ...structuredClone(first), ikey: "AUTO_ISSUE_0002", issueInvNo: "15" };
+let body = issueBody([first, second], ["single", "multi"], false);
+assert.equal((body.XmlData.match(/<Inv>/g) || []).length, 2);
+assert.equal((body.XmlData.match(/<InvNo>15<\/InvNo>/g) || []).length, 1);
+assert.ok(!body.XmlData.includes("<InvNo></InvNo>"));
+assert.equal(body.updateCus, false);
+assert.match(body.XmlData, /<Ikey>AUTO_ISSUE_0002<\/Ikey>/);
+assert.ok(issueWarnings([first, second], ["single", "multi"]).some(item => item.message.includes("412")));
+assert.equal(issueInvoiceIssues({ ...second, issueInvNo: "abc" }, "multi")[0].message, "InvNo phải là số nguyên dương");
+assert.ok(!issueInvoiceIssues({ ...second, issueInvNo: "15" }, "single").some(item => item.field === "issueInvNo"));
+body = issueBody([first], ["single"], true, "AUTO_MAIL", true);
+assert.ok(!Object.hasOwn(body, "updateCus"));
+assert.equal(body.IkeyEmail, "AUTO_MAIL"); assert.equal(body.Convert, 1);
+assert.match(body.XmlData, /^<Invoices>/);
+console.log("importAndIssueInvoice request cases passed");

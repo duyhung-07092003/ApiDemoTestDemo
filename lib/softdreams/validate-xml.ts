@@ -93,7 +93,8 @@ export function validateXmlDocument(document: Document, options: XmlOptions): Xm
   }
   const wrappers = children(root, "Inv");
   if (!wrappers.length) error("/Invoices", "Chưa có hóa đơn.", "Thêm ít nhất một <Inv><Invoice>...</Invoice></Inv>.");
-  if (wrappers.length > 5000) error("/Invoices", "Vượt giới hạn 5000 hóa đơn/request.", "Chia thành nhiều request tối đa 5000 hóa đơn.");
+  if (wrappers.length > 5000) error("/Invoices", options.api === "import-and-issue" ? "Gói tin chứa số lượng hoá đơn quá lớn." : "Vượt giới hạn 5000 hóa đơn/request.", "Chia thành nhiều request tối đa 5000 hóa đơn.");
+  else if (options.api === "import-and-issue" && wrappers.length > 50) warn("/Invoices", "Khuyến nghị tối đa 50 hóa đơn mỗi request.", "Chia gói để dễ đối chiếu và hạn chế phát hành một phần khi lỗi ký.");
   const keys = new Set<string>();
   let count = 0;
   wrappers.forEach((wrapper, index) => {
@@ -107,7 +108,8 @@ export function validateXmlDocument(document: Document, options: XmlOptions): Xm
         const raw = text(node, name);
         if (raw && (!/^[+-]?\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)))) error(nodePath + "/" + name, name + " phải là số nguyên.", "Nhập số nguyên, không dùng số thập phân hoặc dạng mũ.");
       };
-      integer(invoice, "InvNo", path);
+      if (options.api !== "import-and-issue") integer(invoice, "InvNo", path);
+      if (options.api === "import-and-issue" && text(invoice, "InvNo") && (!/^\+?\d+$/.test(text(invoice, "InvNo")) || Number(text(invoice, "InvNo")) <= 0 || !Number.isSafeInteger(Number(text(invoice, "InvNo"))))) error(path + "/InvNo", "InvNo phải là số nguyên dương.", "Nhập số nguyên dương hoặc bỏ thẻ InvNo.");
       if (children(invoice, "VATAmount").length && !text(invoice, "VATAmount")) number(invoice, "VATAmount", path);
       for (const name of ["Discount", "DiscountAmount", "TaxFreeDeductions"]) number(invoice, name, path, false);
       const grossGroups = [
@@ -150,7 +152,10 @@ export function validateXmlDocument(document: Document, options: XmlOptions): Xm
         if (text(invoice, "CusTaxCode")) { required(invoice, "CusName", path); required(invoice, "CusAddress", path); }
       }
       if (children(invoice, "PaymentType").length && !text(invoice, "PaymentType")) error(path + "/PaymentType", "PaymentType rỗng có thể gây lỗi 500.", "Bỏ thẻ hoặc gửi số nguyên.");
-      if (text(invoice, "InvNo") && Number(text(invoice, "InvNo")) !== 0) warn(path + "/InvNo", "Import tạo hóa đơn nháp chưa cấp số.", "Để InvNo rỗng hoặc 0 theo mẫu; không coi đây là thao tác phát hành.");
+      if (text(invoice, "InvNo") && Number(text(invoice, "InvNo")) !== 0) {
+        if (options.api === "import-and-issue") warn(path + "/InvNo", "Chỉ dùng khi công ty bật InsertToStrip, nếu không API trả 412.", "Xác minh dải chờ ký và cấu hình công ty.");
+        else warn(path + "/InvNo", "Import tạo hóa đơn nháp chưa cấp số.", "Để InvNo rỗng hoặc 0 theo mẫu; không coi đây là thao tác phát hành.");
+      }
       extra(invoice, path);
       if (text(invoice, "ExchangeRate")) {
         const rate = number(invoice, "ExchangeRate", path);
@@ -269,7 +274,7 @@ export function validateXmlDocument(document: Document, options: XmlOptions): Xm
 
 export function validateXmlData(source: string, options: XmlOptions): XmlReport {
   const fail = (message: string, suggestion: string): XmlReport => ({ issues: [{ level: "error", path: "/", message, suggestion }], invoices: 0, formatted: "" });
-  if (options.api && !["invoice", "replace-invoice"].includes(options.api)) return fail("Chưa có bộ quy tắc nghiệp vụ cho API đã chọn.", "Chọn importInvoice hoặc replaceInvoice.");
+  if (options.api && !["invoice", "replace-invoice", "import-and-issue"].includes(options.api)) return fail("Chưa có bộ quy tắc nghiệp vụ cho API đã chọn.", "Chọn API có bộ quy tắc XML tương ứng.");
   if (options.profile && !["tt78", "receipt"].includes(options.profile)) return fail("Loại mẫu chưa được hỗ trợ kiểm tra.", "Chọn đúng loại mẫu có bộ quy tắc hoặc bổ sung tài liệu XML riêng.");
   if (!source.trim()) return fail("Chưa nhập XmlData.", "Dán XML bắt đầu bằng <Invoices>.");
   const unescapeTagSlashes = (value: string) => value.replace(/\\([<>])/g, "$1");
@@ -283,8 +288,8 @@ export function validateXmlData(source: string, options: XmlOptions): XmlReport 
     const match = /^(\S+)\s+(\S+)/.exec(line);
     try {
       const url = new URL(match![2], "https://validator.local");
-      const expected = options.api === "replace-invoice" ? "/api/business/replaceinvoice" : "/api/publish/importinvoice";
-      if (match![1].toUpperCase() !== "POST" || url.pathname.toLowerCase().replace(/\/$/, "") !== expected) return fail("Request không khớp API đã chọn.", "Dùng đúng phương thức POST và đường dẫn của API đang kiểm tra.");
+      const expected = options.api === "replace-invoice" ? ["/api/business/replaceinvoice"] : options.api === "import-and-issue" ? ["/api/publish/importandissueinvoice", "/api/publish/importandpublishinvoice"] : ["/api/publish/importinvoice"];
+      if (match![1].toUpperCase() !== "POST" || !expected.includes(url.pathname.toLowerCase().replace(/\/$/, ""))) return fail("Request không khớp API đã chọn.", "Dùng đúng phương thức POST và đường dẫn của API đang kiểm tra.");
     } catch { return fail("URL request không hợp lệ.", "Kiểm tra dòng POST và URL đầu request."); }
   }
   if (!input.startsWith("<")) {
@@ -301,6 +306,7 @@ export function validateXmlData(source: string, options: XmlOptions): XmlReport 
       const requestBody: unknown = JSON.parse(jsonText);
       if (requestBody && typeof requestBody === "object" && !Array.isArray(requestBody) && typeof (requestBody as Record<string, unknown>).XmlData === "string") {
         const payload = requestBody as Record<string, unknown>;
+        if (options.api === "import-and-issue" && payload.updateCus !== undefined && typeof payload.updateCus !== "boolean") return fail("updateCus phải là boolean.", "Dùng true hoặc false, không đặt trong dấu ngoặc kép.");
         if (options.api === "replace-invoice") {
           ignoredDeleteIkey = payload.DeleteIkey === true && payload.CreateDocument !== true;
           for (const key of ["CreateDocument", "DeleteIkey"]) if (payload[key] !== undefined && typeof payload[key] !== "boolean") return fail(key + " phải là boolean.", "Dùng true hoặc false, không đặt trong dấu ngoặc kép.");
@@ -336,6 +342,7 @@ export function validateXmlData(source: string, options: XmlOptions): XmlReport 
   const parseError = document.querySelector("parsererror");
   if (parseError) return fail("XML sai cú pháp: " + (parseError.textContent || "").slice(0, 1000), "Sửa thẻ đóng/mở, ký tự & hoặc CDATA ở vị trí trình phân tích thông báo.");
   const report = validateXmlDocument(document, options);
+  if (options.api === "import-and-issue" && document.documentElement.tagName === "Invoices") report.issues.push({ level: "warning", path: "/Server", message: "Chưa xác minh HSM, ApprovalMode, quyền, trạng thái Ikey, dải và quy tắc ngày ký. Sandbox không gửi importAndIssueInvoice.", suggestion: "Chỉ phản hồi thật của máy chủ xác nhận được các điều kiện này." });
   if (options.api === "replace-invoice" && document.documentElement.tagName === "ReplaceInv") {
     const root = document.documentElement;
     const invNo = text(root, "InvNo"), newIkey = text(root, "Ikey") || text(root, "key");

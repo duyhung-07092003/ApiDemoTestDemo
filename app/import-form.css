@@ -9,7 +9,9 @@
 .replacement-sandbox .form-grid > .field { min-width: 0; }
 .replacement-sandbox .right-column { position: static; max-height: none; overflow: visible; }
 .replacement-sandbox .result-tabs { flex-wrap: wrap; }
-.replacement-warning { padding: 12px 14px; color: var(--ui-text); background: var(--ui-soft); border-bottom: 1px solid var(--ui-accent-line); font-size: 13px; font-weight: 600; }
+.replacement-warning { padding: 12px 14px; color: var(--ui-text); background: color-mix(in srgb, #fbbf24 13%, var(--ui-surface)); border-bottom: 1px solid color-mix(in srgb, #d97706 45%, var(--ui-line)); font-size: 13px; font-weight: 600; }
+.replacement-sandbox .invoice-batch-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+.replacement-sandbox .invoice-batch-tabs button[aria-pressed="true"] { border-color: var(--ui-accent); color: var(--ui-accent); background: var(--ui-soft); }
 .replacement-notes { padding: 14px; font-size: 13px; overflow-wrap: anywhere; }
 .replacement-notes h3 { font-size: 16px; margin: 0 0 8px; }
 .replacement-notes ul { padding-left: 18px; }
