@@ -66,13 +66,18 @@ export function replacementParameterIssues(options: ReplacementOptions, newIkey 
   return issues;
 }
 
-export function replacementIssues(value: InvoiceInput, mode: InvoiceVatMode, options: ReplacementOptions): InvoiceIssue[] {
-  const issues = replacementParameterIssues(options, value.ikey);
+export function replacementDateIssues(date: string, options: ReplacementOptions): InvoiceIssue[] {
+  const issues: InvoiceIssue[] = [];
   if (options.invNo && /^\+?\d+$/.test(options.invNo) && Number(options.invNo) > 0) {
     const originalDate = options.external ? options.related.date : options.originalDate;
-    if (originalDate && validDate(originalDate) && value.date && value.date < originalDate) issues.push({ field: "date", message: "Hóa đơn thay thế có InvNo không được lập trước ngày hóa đơn gốc." });
+    if (originalDate && validDate(originalDate) && date && date < originalDate) issues.push({ field: "date", message: "Hóa đơn thay thế có InvNo không được lập trước ngày hóa đơn gốc." });
     if (options.external && Number(options.related.no) > Number(options.invNo)) issues.push({ field: "invNo", message: "Số hóa đơn gốc lớn hơn số hóa đơn thay thế trong dải chờ ký." });
   }
+  return issues;
+}
+
+export function replacementIssues(value: InvoiceInput, mode: InvoiceVatMode, options: ReplacementOptions): InvoiceIssue[] {
+  const issues = [...replacementParameterIssues(options, value.ikey), ...replacementDateIssues(value.date, options)];
   // Replacement uses its own business flow. Do not apply importInvoice's discount/list checks.
   issues.push(...invoiceIssues(toHtmlVatInvoice(value, mode)).filter(issue => !(issue.field === "products" && issue.message.startsWith("Chiết khấu vượt")) && issue.field !== "listAttachNum"), ...htmlFormIssues(value, mode));
   return issues;

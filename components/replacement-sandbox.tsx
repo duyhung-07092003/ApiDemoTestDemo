@@ -14,7 +14,7 @@ import { StyledSelect } from "./styled-select";
 import { DateInput } from "./date-input";
 
 const fieldId = (field: string) => `replacement-field-${encodeURIComponent(field)}`;
-export type ReplacementPreview = { xml: string; pattern: string; serial: string; specialInvoice: string; vatMode: "single" | "multi" };
+export type ReplacementPreview = { xml: string; request: string; originalDate: string; pattern: string; serial: string; specialInvoice: string; vatMode: "single" | "multi" };
 export function ReplacementSandbox({ domain, onPreview }: { domain: string; onPreview: (preview: ReplacementPreview) => void }) {
   const [invoice, setInvoice] = useState<InvoiceInput>(() => ({ ...structuredClone(initialInvoice), ikey: "AUTO_REP_0001", products: [{ ...structuredClone(initialInvoice.products[0]), name: "AUTO_Hàng hóa thay thế" }] }));
   const [options, setOptions] = useState<ReplacementOptions>(() => structuredClone(initialReplacement));
@@ -24,7 +24,7 @@ export function ReplacementSandbox({ domain, onPreview }: { domain: string; onPr
   const [command, setCommand] = useState<"powershell" | "curl">("powershell");
   const update = <K extends keyof ReplacementOptions>(key: K, value: ReplacementOptions[K]) => setOptions(previous => ({ ...previous, [key]: value }));
   const body = useMemo(() => buildReplacementBody(invoice, mode, options), [invoice, mode, options]);
-  useEffect(() => onPreview({ xml: body.XmlData, pattern: invoice.pattern, serial: invoice.serial, specialInvoice: invoice.specialInvoice, vatMode: mode }), [body.XmlData, invoice.pattern, invoice.serial, invoice.specialInvoice, mode, onPreview]);
+  useEffect(() => onPreview({ xml: body.XmlData, request: JSON.stringify(body, null, 2), originalDate: options.external ? options.related.date : options.originalDate, pattern: invoice.pattern, serial: invoice.serial, specialInvoice: invoice.specialInvoice, vatMode: mode }), [body, options.external, options.related.date, options.originalDate, invoice.pattern, invoice.serial, invoice.specialInvoice, mode, onPreview]);
   const issues = useMemo(() => replacementIssues(invoice, mode, options), [invoice, mode, options]);
   const warnings = useMemo(() => replacementWarnings(invoice, mode, options), [invoice, mode, options]);
   const endpoint = domain.replace(/\/+$/, "") + REPLACE_PATH;

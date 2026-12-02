@@ -19,4 +19,8 @@ Nút gửi 7802 bị khóa theo yêu cầu nghiệp vụ. Luồng gửi chung c�
 
 `node tests/replacement-invoice.cjs` kiểm root XML, khóa gốc/mới, RelatedInvoice, mã lý do, InvNo, conditional flags, hai mẫu thuế và ngày gốc cho thuế 8%. Các test cũ vẫn chạy cho importInvoice, VAT, dải và routes. Các test không ký số hay gọi API thay thế thật.
 
+Tab Kiểm tra XML có ô OrigDate, placeholder ReplaceInv và nút lấy cả JSON request cùng cấu hình từ form. JSON được kiểm khóa gốc/mới, RelatedInvoice và kiểu tham số; ngày RelatedInvoice ưu tiên ngày đối chiếu nhập tay. Có InvNo mới đối chiếu thứ tự số/ngày với hóa đơn gốc. Thuế 8% kiểm theo ngày gốc, không theo ngày thay thế. DeleteIkey không có CreateDocument được nhắc là không có tác dụng. Với XML thuần, các tham số JSON chưa biết được ghi rõ trong cảnh báo phạm vi.
+
+Đã kiểm trên trình duyệt các ca JSON hợp lệ, thiếu Ikey gốc, RelatedInvoice có số/ngày lớn hơn hóa đơn thay thế, ngày gốc ngoài snapshot VAT8, DeleteIkey bị bỏ qua và XML thuần. Không có request tới endpoint ký số trong các phép thử.
+
 Phản hồi mẫu là dữ liệu tĩnh có nhãn rõ ràng; không gán ý nghĩa số 0/1 cho KeyDocumentStatus khi tài liệu chưa xác nhận. HashAlgorithmType và kiểu Attachment chi tiết chưa rõ nên không tự đặt giá trị. Mục 30 không được cung cấp đầy đủ: XML đã đối chiếu XSD/source thay vì giả định từ tài liệu tham chiếu.

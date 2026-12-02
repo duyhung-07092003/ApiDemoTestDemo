@@ -11,7 +11,7 @@ function load(file) {
   return module.exports;
 }
 const { initialInvoice } = load("lib/softdreams/invoice.ts");
-const { initialReplacement, buildReplacementBody, replacementIssues, replacementWarnings, replacementSample } = load("lib/softdreams/replacement-invoice.ts");
+const { initialReplacement, buildReplacementBody, replacementIssues, replacementWarnings, replacementSample, replacementDateIssues } = load("lib/softdreams/replacement-invoice.ts");
 const fresh = () => ({ invoice: { ...structuredClone(initialInvoice), date: "2026-12-02", ikey: "AUTO_REP_0001", pattern: "1C26TAA" }, options: { ...structuredClone(initialReplacement), originalIkey: "AUTO_ORIG_0001" } });
 let { invoice, options } = fresh();
 assert.equal(replacementIssues(invoice, "single", options).length, 0);
@@ -47,7 +47,9 @@ body = buildReplacementBody(invoice, "single", options);
 assert.ok(!Object.hasOwn(body, "Ikey")); assert.equal(body.RelatedInvoice.No, 123); assert.equal(body.RelatedInvoice.ArisingDate, "01/12/2026");
 options.invNo = "15";
 assert.ok(replacementIssues(invoice, "single", options).some(issue => issue.field === "invNo"));
+assert.ok(replacementDateIssues("2026-11-30", options).some(issue => issue.field === "date"));
 options.invNo = "";
+assert.equal(replacementDateIssues("2026-11-30", options).length, 0); // No direct new-vs-original date restriction without InvNo.
 options.related.pattern = "1C26TAA"; assert.ok(replacementIssues(invoice, "single", options).some(issue => issue.field === "related.serial"));
 options.related.serial = ""; options.related.date = "2026-02-31";
 assert.ok(replacementIssues(invoice, "single", options).some(issue => issue.field === "related.date"));
