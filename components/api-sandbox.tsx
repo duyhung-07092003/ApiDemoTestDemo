@@ -55,9 +55,7 @@ type TemplateId =
   | "invoice"
   | "import-and-issue"
   | "replace-invoice"
-  | "adjust-invoice"
-  | "external-digest"
-  | "lookup-invoices";
+  | "adjust-invoice";
 type AuthType = "none" | "bearer" | "basic" | "apikey";
 const InvoiceValidationContext = createContext<Map<string, string[]>>(new Map());
 const XML_TAG_NAMES = [
@@ -109,16 +107,6 @@ const templates: {
     id: "adjust-invoice",
     name: "Điều chỉnh hóa đơn",
     ...SOFTDREAMS_APIS["adjust-invoice"],
-  },
-  {
-    id: "external-digest",
-    name: "Lấy digest để import",
-    ...SOFTDREAMS_APIS["external-digest"],
-  },
-  {
-    id: "lookup-invoices",
-    name: "Tra cứu hóa đơn theo Ikeys",
-    ...SOFTDREAMS_APIS["lookup-invoices"],
   },
 ];
 
@@ -279,12 +267,6 @@ export function ApiSandbox({ domain }: { domain: string }) {
     originalIkey: "inv-original-001",
     reason: "Điều chỉnh thông tin hóa đơn",
   });
-  const [digest, setDigest] = useState({
-    taxCode: "",
-    fromDate: "",
-    toDate: "",
-  });
-  const [invoiceKeys, setInvoiceKeys] = useState("inv-demo-2026-001");
   const [result, setResult] = useState<Result>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -396,27 +378,8 @@ export function ApiSandbox({ domain }: { domain: string }) {
         null,
         2,
       );
-    if (template === "external-digest")
-      return JSON.stringify(
-        {
-          TaxCode: digest.taxCode,
-          FromDate: digest.fromDate,
-          ToDate: digest.toDate,
-        },
-        null,
-        2,
-      );
-    return JSON.stringify(
-      {
-        Ikeys: invoiceKeys
-          .split(/[\n,;]+/)
-          .map((key) => key.trim())
-          .filter(Boolean),
-      },
-      null,
-      2,
-    );
-  }, [template, xmlBody, adjustment, digest, invoiceKeys, invoice.pattern, invoice.serial, invoice.convert]);
+    return "{}";
+  }, [template, xmlBody, adjustment, invoice.pattern, invoice.serial, invoice.convert]);
   const requestPreview = useMemo(() => {
     const headers = method === "GET" ? [] : ["Content-Type: application/json"];
     if (template === "invoice") headers.push("Authentication: •••••••• (tự sinh trên server)");
@@ -478,8 +441,6 @@ export function ApiSandbox({ domain }: { domain: string }) {
     setSelectedInvoice(0);
     setFocusedXml(null);
     setAdjustment({ originalIkey: "", reason: "" });
-    setDigest({ taxCode: "", fromDate: "", toDate: "" });
-    setInvoiceKeys("");
     setSecret("");
     setAuth("none");
     setApiKeyName("x-api-key");
@@ -1111,20 +1072,8 @@ export function ApiSandbox({ domain }: { domain: string }) {
                 {template !== "invoice" && <div className="card-title">
                   <span className="step-number">01</span>
                   <div>
-                    <h2>
-                      {template === "adjust-invoice"
-                          ? "Thông tin điều chỉnh hóa đơn"
-                          : template === "external-digest"
-                            ? "Thông tin truy vấn digest"
-                            : "Danh sách khóa hóa đơn"}
-                    </h2>
-                    <p>
-                      {template === "adjust-invoice"
-                          ? "Thông tin hóa đơn gốc, lý do và hóa đơn điều chỉnh."
-                          : template === "external-digest"
-                            ? "Nhập mã số thuế và khoảng thời gian để lấy digest."
-                            : "Nhập một hoặc nhiều Ikey cần tra cứu."}
-                    </p>
+                    <h2>Thông tin điều chỉnh hóa đơn</h2>
+                    <p>Thông tin hóa đơn gốc, lý do và hóa đơn điều chỉnh.</p>
                   </div>
                 </div>}
                 {invoiceFormVisible && <div className="editor-actions">
@@ -1670,51 +1619,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
                   </>}
                 </>
                 </InvoiceValidationContext.Provider>
-              ) : template === "external-digest" ? (
-                <div className="form-grid" style={{ marginTop: 16 }}>
-                  <Field label="Mã số thuế đơn vị" required>
-                    <input
-                      value={digest.taxCode}
-                      onChange={(event) =>
-                        setDigest({ ...digest, taxCode: event.target.value })
-                      }
-                      placeholder="Mã số thuế"
-                    />
-                  </Field>
-                  <Field label="Từ ngày" required>
-<DateInput
-                      value={digest.fromDate}
-                      onChange={(event) =>
-                        setDigest({ ...digest, fromDate: event.target.value })
-                      }
-                    />
-                  </Field>
-                  <Field label="Đến ngày" required>
-<DateInput
-                      value={digest.toDate}
-                      onChange={(event) =>
-                        setDigest({ ...digest, toDate: event.target.value })
-                      }
-                    />
-                  </Field>
-                </div>
-              ) : (
-                <div style={{ marginTop: 16 }}>
-                  <Field
-                    label="Danh sách Ikey"
-                    xmlTag={null}
-                    required
-                    help="Mỗi dòng hoặc dấu phẩy sẽ tạo một phần tử trong mảng Ikeys."
-                  >
-                    <textarea
-                      className="body-editor"
-                      value={invoiceKeys}
-                      onChange={(event) => setInvoiceKeys(event.target.value)}
-                      placeholder="inv-001, inv-002"
-                    />
-                  </Field>
-                </div>
-              )}
+              ) : null}
               </fieldset>
             </section>
 
