@@ -1,9 +1,8 @@
-import { buildHtmlInvoiceBatch, htmlFormIssues, htmlFormWarnings, toHtmlVatInvoice, type InvoiceVatMode } from "./html-invoice";
-import { invoiceIssues, type InvoiceIssue } from "./validate";
+import { buildHtmlInvoiceBatch, htmlInvoiceIssues, htmlFormWarnings, toHtmlVatInvoice, type InvoiceVatMode } from "./html-invoice";
+import type { InvoiceIssue } from "./validate";
 import type { InvoiceInput } from "./invoice";
 import { vat8SnapshotWarning } from "./vat8-snapshot";
 
-export const REPLACE_PATH = "/api/business/replaceInvoice";
 export const RELATED_INVOICE_TYPES = [
   "Hóa đơn điện tử", "Hóa đơn có mã xác thực QĐ 1209/2660", "Hóa đơn NĐ 51/04", "Hóa đơn đặt in NĐ 123",
   "Chứng từ khấu trừ TNCN", "Chứng từ TNCN kinh doanh trên nền tảng số", "Biên lai không in sẵn mệnh giá",
@@ -79,7 +78,7 @@ export function replacementDateIssues(date: string, options: ReplacementOptions)
 export function replacementIssues(value: InvoiceInput, mode: InvoiceVatMode, options: ReplacementOptions): InvoiceIssue[] {
   const issues = [...replacementParameterIssues(options, value.ikey), ...replacementDateIssues(value.date, options)];
   // Replacement uses its own business flow. Do not apply importInvoice's discount/list checks.
-  issues.push(...invoiceIssues(toHtmlVatInvoice(value, mode)).filter(issue => !(issue.field === "products" && issue.message.startsWith("Chiết khấu vượt")) && issue.field !== "listAttachNum"), ...htmlFormIssues(value, mode));
+  issues.push(...htmlInvoiceIssues(value, mode).filter(issue => !(issue.field === "products" && issue.message.startsWith("Chiết khấu vượt")) && issue.field !== "listAttachNum"));
   return issues;
 }
 

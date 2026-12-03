@@ -2,8 +2,12 @@ import { calculateInvoice, calculateProduct, type InvoiceInput } from "./invoice
 import { effectiveVatProduct } from "./vat-form";
 import { isFinancialLeaseInvoice } from "./multi-vat";
 import { vat8SnapshotWarning } from "./vat8-snapshot";
+import { invoiceIssues, type InvoiceIssue } from "./validate";
 
 export type InvoiceVatMode = "single" | "multi";
+export function htmlInvoiceIssues(value: InvoiceInput, mode: InvoiceVatMode): InvoiceIssue[] {
+  return [...invoiceIssues(toHtmlVatInvoice(value, mode)), ...htmlFormIssues(value, mode)];
+}
 export function htmlFormIssues(value: InvoiceInput, mode: InvoiceVatMode = "single") {
   const issues: Array<{ field: string; message: string }> = [];
   if (mode === "multi" && !value.sendDefaultVatRate) value.products.forEach((product, index) => {

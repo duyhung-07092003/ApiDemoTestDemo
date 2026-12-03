@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Copy } from "lucide-react";
 import { initialInvoice, type InvoiceInput } from "@/lib/softdreams/invoice";
-import { buildReplacementBody, initialReplacement, replacementIssues, replacementWarnings, replacementSample, REPLACE_PATH, RELATED_INVOICE_TYPES, type ReplacementOptions } from "@/lib/softdreams/replacement-invoice";
+import { buildReplacementBody, initialReplacement, replacementIssues, replacementWarnings, replacementSample, RELATED_INVOICE_TYPES, type ReplacementOptions } from "@/lib/softdreams/replacement-invoice";
 import { switchVatForm } from "@/lib/softdreams/vat-form";
 import { SPECIAL_INVOICE_TYPES } from "@/lib/softdreams/invoice-strips";
 import { applyInvoiceRange } from "@/lib/softdreams/invoice-range";
 import { ImportInvoiceForm } from "./import-invoice-form";
 import { InvoiceDocumentPreview } from "./invoice-document-preview";
-import { HighlightedJson } from "./response-panel";
-import { HighlightedXml, findRawXmlHighlightRanges, findRawXmlValueRange, xmlSelectionFromClick, focusFormElement, focusXmlFormField } from "./request-xml-preview";
+import { focusFormElement, focusXmlFormField } from "./request-xml-preview";
+import { InvoiceApiRequestPanel } from "./invoice-api-request-panel";
+import { softdreamsApiUrl } from "@/lib/softdreams/request-preview";
 import type { XmlSelection } from "@/lib/softdreams/xml-selection";
 import { StyledSelect } from "./styled-select";
 import { DateInput } from "./date-input";
@@ -22,37 +22,18 @@ export function ReplacementSandbox({ domain, onPreview }: { domain: string; onPr
   const [invoice, setInvoice] = useState<InvoiceInput>(() => ({ ...structuredClone(initialInvoice), ikey: "AUTO_REP_0001", products: [{ ...structuredClone(initialInvoice.products[0]), name: "AUTO_Hàng hóa thay thế" }] }));
   const [options, setOptions] = useState<ReplacementOptions>(() => structuredClone(initialReplacement));
   const [mode, setMode] = useState<"single" | "multi">("single");
-  const [tab, setTab] = useState("request");
   const [focusedXml, setFocusedXml] = useState<XmlSelection | null>(null);
-  const [copyStatus, setCopyStatus] = useState("");
   const update = <K extends keyof ReplacementOptions>(key: K, value: ReplacementOptions[K]) => setOptions(previous => ({ ...previous, [key]: value }));
   const body = useMemo(() => buildReplacementBody(invoice, mode, options), [invoice, mode, options]);
   useEffect(() => onPreview({ xml: body.XmlData, request: JSON.stringify(body, null, 2), originalDate: options.external ? options.related.date : options.originalDate, pattern: invoice.pattern, serial: invoice.serial, specialInvoice: invoice.specialInvoice, vatMode: mode }), [body, options.external, options.related.date, options.originalDate, invoice.pattern, invoice.serial, invoice.specialInvoice, mode, onPreview]);
   const issues = useMemo(() => replacementIssues(invoice, mode, options), [invoice, mode, options]);
   const warnings = useMemo(() => replacementWarnings(invoice, mode, options), [invoice, mode, options]);
-  const endpoint = domain.replace(/\/+$/, "") + REPLACE_PATH;
-  const request = `POST ${endpoint}\nContent-Type: application/json\nAuthentication: •••••••• (tự sinh trên server)\n\n${JSON.stringify(body, null, 2)}`;
-  const copy = async (text: string) => {
-    try {
-      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
-      else {
-        const active = document.activeElement as HTMLElement | null;
-        const buffer = document.createElement("textarea"); buffer.value = text; buffer.readOnly = true;
-        buffer.style.cssText = "position:fixed;opacity:0;left:0;top:0";
-        document.body.appendChild(buffer);
-        try { buffer.select(); if (!document.execCommand("copy")) throw new Error("copy"); }
-        finally { buffer.remove(); active?.focus({ preventScroll: true }); }
-      }
-      setCopyStatus("Đã sao chép");
-    } catch { setCopyStatus("Không sao chép được; hãy chọn nội dung để sao chép thủ công."); }
-  };
+  const endpoint = softdreamsApiUrl(domain, "replace-invoice");
   const focusIssue = (field: string) => {
     const element = document.getElementById(fieldId(field)) ?? document.getElementById(`invoice-field-${encodeURIComponent(field)}`);
     focusFormElement(element);
   };
-  const handleXmlClick = (target: EventTarget) => {
-    const next = xmlSelectionFromClick(target, 1);
-    if (!next) return;
+  const handleXmlSelection = (next: XmlSelection) => {
     setFocusedXml(next);
     requestAnimationFrame(() => focusXmlFormField(document.querySelector<HTMLElement>(".replacement-sandbox .form-panel"), next, {
       InvNo: fieldId("invNo"), AdjustReplaceReasonCode: fieldId("reasonCode"), ProcessInvNote: fieldId("note"),
@@ -85,14 +66,7 @@ export function ReplacementSandbox({ domain, onPreview }: { domain: string; onPr
         <ImportInvoiceForm value={invoice} onChange={setInvoice} mode={mode} issues={issues} warnings={warnings} rootTag="ReplaceInv" explanation={null} onCloseExplanation={() => {}} />
       </section>
       <section className="right-column">
-        <section className="response-card request-preview-card" onClick={event => handleXmlClick(event.target)}>
-          <div className="replacement-warning" role="note">API ký số và thay thế thật. Kiểm tra request trước khi gửi.</div>
-          <div className="result-tabs" role="tablist" aria-label="Thay thế hóa đơn">{[["request", "Request đầy đủ"], ["xml", "XmlData"], ["preview", "Hóa đơn xem trước"], ["sample", "Phản hồi mẫu"]].map(([id, label]) => <button type="button" role="tab" key={id} aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}<button type="button" className="copy-button" onClick={() => copy(tab === "xml" ? body.XmlData : tab === "sample" ? JSON.stringify(replacementSample(invoice, options), null, 2) : request)}><Copy size={14} />Sao chép</button></div>
-          {tab === "preview" ? <InvoiceDocumentPreview value={invoice} mode={mode} index={0} replacement /> : <pre className="request-preview">{tab === "xml" ? <HighlightedXml text={body.XmlData} selection={focusedXml} /> : <HighlightedJson text={tab === "sample" ? JSON.stringify(replacementSample(invoice, options), null, 2) : request} highlightRanges={tab === "request" ? findRawXmlHighlightRanges(request, body.XmlData, focusedXml) : []} displayNewlinesRange={tab === "request" ? findRawXmlValueRange(request, body.XmlData) : undefined} />}</pre>}
-          {(tab === "request" || tab === "xml") && <p className="request-xml-hint">Bấm vào thẻ XML để đến ô nhập tương ứng.</p>}
-          {tab === "sample" && <div className="replacement-notes"><p>Phản hồi tĩnh minh họa, chưa gửi API. KeyDocumentStatus dùng giá trị thật do server trả, chưa suy ý nghĩa số 0/1.</p><ul><li>400: thiếu Ikey/RelatedInvoice, thiếu HSM, mã lý do sai hoặc chứng thư lỗi.</li><li>403: ApprovalMode đang bật.</li><li>404: không tìm thấy hóa đơn gốc.</li><li>409: trạng thái gốc/CQT, Ikey mới hoặc quy tắc ngày không hợp lệ.</li><li>406: năm tạo lập khác năm trên Pattern.</li><li>412: gửi InvNo nhưng chưa bật InsertToStrip.</li><li>500: lỗi bất ngờ phía máy chủ.</li></ul></div>}
-          {copyStatus && <p role="status" className="live-copy-status">{copyStatus}</p>}
-        </section>
+        <InvoiceApiRequestPanel api="replace-invoice" domain={domain} body={body} sampleText={JSON.stringify(replacementSample(invoice, options), null, 2)} invoiceCount={1} focusedXml={focusedXml} onXmlSelection={handleXmlSelection} warning="API ký số và thay thế thật. Kiểm tra request trước khi gửi." ariaLabel="Thay thế hóa đơn" preview={<InvoiceDocumentPreview value={invoice} mode={mode} index={0} replacement />} sampleDetails={<div className="replacement-notes"><p>Phản hồi tĩnh minh họa, chưa gửi API. KeyDocumentStatus dùng giá trị thật do server trả, chưa suy ý nghĩa số 0/1.</p><ul><li>400: thiếu Ikey/RelatedInvoice, thiếu HSM, mã lý do sai hoặc chứng thư lỗi.</li><li>403: ApprovalMode đang bật.</li><li>404: không tìm thấy hóa đơn gốc.</li><li>409: trạng thái gốc/CQT, Ikey mới hoặc quy tắc ngày không hợp lệ.</li><li>406: năm tạo lập khác năm trên Pattern.</li><li>412: gửi InvNo nhưng chưa bật InsertToStrip.</li><li>500: lỗi bất ngờ phía máy chủ.</li></ul></div>} />
         <section className="response-card replacement-notes"><h3>Kiểm tra request</h3><p>Hóa đơn gốc phải đã được ký và được cơ quan thuế chấp nhận thì mới thay thế được.</p>{issues.length ? <ul>{issues.map((issue, index) => <li key={index}><button type="button" className="replacement-issue" onClick={() => focusIssue(issue.field)}>{issue.message}</button></li>)}</ul> : <p>Chưa phát hiện lỗi trong phần dữ liệu kiểm tra tại form.</p>}{warnings.length > 0 && <ul>{warnings.map((warning, index) => <li key={index}>{warning.message}</li>)}</ul>}<p>Chưa xác minh quyền, HSM, ApprovalMode, chứng thư, dải, trạng thái gốc/CQT hoặc cấu hình ngày ký trên máy chủ.</p></section>
         <LiveInvoiceSend action="replace-invoice" payload={{ invoice, mode, options }} issueCount={issues.length} label="Gửi và thay thế hóa đơn" />
       </section>

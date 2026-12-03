@@ -1,8 +1,6 @@
-import { buildHtmlInvoiceBatch, htmlFormIssues, htmlFormWarnings, toHtmlVatInvoice } from "./html-invoice";
-import { invoiceIssues } from "./validate";
+import { buildHtmlInvoiceBatch, htmlInvoiceIssues, htmlFormWarnings } from "./html-invoice";
 import type { InvoiceInput } from "./invoice";
 
-export const IMPORT_AND_ISSUE_PATH = "/api/publish/importAndIssueInvoice";
 export type IssueInvoice = InvoiceInput & { issueInvNo: string };
 export type VatMode = "single" | "multi";
 
@@ -28,7 +26,7 @@ export function issueBody(invoices: IssueInvoice[], modes: VatMode[], updateCus:
 }
 
 export function issueInvoiceIssues(invoice: IssueInvoice, mode: VatMode) {
-  const issues = [...invoiceIssues(toHtmlVatInvoice(invoice, mode)), ...htmlFormIssues(invoice, mode)];
+  const issues = htmlInvoiceIssues(invoice, mode);
   const no = invoice.issueInvNo.trim();
   if (no && (!/^\+?\d+$/.test(no) || Number(no) <= 0 || !Number.isSafeInteger(Number(no)))) issues.unshift({ field: "issueInvNo", message: "InvNo phải là số nguyên dương" });
   return issues;

@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Copy, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { initialInvoice } from "@/lib/softdreams/invoice";
-import { IMPORT_AND_ISSUE_PATH, issueBody, issueInvoiceIssues, issueWarnings, type IssueInvoice, type VatMode } from "@/lib/softdreams/import-and-issue";
+import { issueBody, issueInvoiceIssues, issueWarnings, type IssueInvoice, type VatMode } from "@/lib/softdreams/import-and-issue";
 import { switchVatForm } from "@/lib/softdreams/vat-form";
 import { applyInvoiceRange } from "@/lib/softdreams/invoice-range";
 import { filterStripsByStatus, stripDocumentType, stripFormIssue, stripIsInUse, stripKey, stripRangeCounts, stripVatMode, stripYear, templateVatMode, type InvoiceStrip, type RegisteredTemplate } from "@/lib/softdreams/invoice-strips";
 import { ImportInvoiceForm } from "./import-invoice-form";
 import { InvoiceSetupWizard } from "./invoice-setup-wizard";
 import { InvoiceDocumentPreview } from "./invoice-document-preview";
-import { HighlightedJson } from "./response-panel";
-import { HighlightedXml, findRawXmlHighlightRanges, findRawXmlValueRange, xmlSelectionFromClick, focusFormElement, focusXmlFormField } from "./request-xml-preview";
+import { focusFormElement, focusXmlFormField } from "./request-xml-preview";
+import { InvoiceApiRequestPanel } from "./invoice-api-request-panel";
+import { softdreamsApiUrl } from "@/lib/softdreams/request-preview";
 import type { XmlSelection } from "@/lib/softdreams/xml-selection";
 import { LiveInvoiceSend } from "./live-invoice-send";
 
@@ -25,9 +26,7 @@ export function ImportAndIssueSandbox({ domain, onPreview, strips, registeredTem
   const [updateCus, setUpdateCus] = useState(true);
   const [ikeyEmail, setIkeyEmail] = useState("");
   const [convert, setConvert] = useState(false);
-  const [tab, setTab] = useState("request");
   const [focusedXml, setFocusedXml] = useState<XmlSelection | null>(null);
-  const [copyStatus, setCopyStatus] = useState("");
   const [rangeType, setRangeType] = useState("");
   const [showAllPatterns, setShowAllPatterns] = useState(false);
   const [selectedStripKey, setSelectedStripKey] = useState("");
@@ -63,24 +62,9 @@ export function ImportAndIssueSandbox({ domain, onPreview, strips, registeredTem
   const body = useMemo(() => issueBody(invoices, modes, updateCus, ikeyEmail, convert), [invoices, modes, updateCus, ikeyEmail, convert]);
   const json = JSON.stringify(body, null, 2);
   useEffect(() => onPreview({ xml: body.XmlData, request: json, pattern: current.pattern, serial: current.serial, specialInvoice: current.specialInvoice, vatMode: mode }), [body, json, current.pattern, current.serial, current.specialInvoice, mode, onPreview]);
-  const endpoint = domain.replace(/\/+$/, "") + IMPORT_AND_ISSUE_PATH;
-  const request = `POST ${endpoint}\nContent-Type: application/json\nAuthentication: •••••••• (tự sinh trên server)\n\n${json}`;
+  const endpoint = softdreamsApiUrl(domain, "import-and-issue");
   const issues = invoices.map((invoice, index) => issueInvoiceIssues(invoice, modes[index] ?? "single"));
   const warnings = issueWarnings(invoices, modes);
-  const copy = async (value: string) => {
-    try {
-      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(value);
-      else {
-        const active = document.activeElement as HTMLElement | null;
-        const buffer = document.createElement("textarea");
-        buffer.value = value; buffer.readOnly = true; buffer.style.cssText = "position:fixed;opacity:0;left:0;top:0";
-        document.body.appendChild(buffer);
-        try { buffer.select(); if (!document.execCommand("copy")) throw new Error(); }
-        finally { buffer.remove(); active?.focus({ preventScroll: true }); }
-      }
-      setCopyStatus("Đã sao chép");
-    } catch { setCopyStatus("Không sao chép được; hãy chọn nội dung để sao chép thủ công."); }
-  };
   const changeInvoice = (next: IssueInvoice) => setInvoices(rows => rows.map((row, index) => index === selected ? next : row));
   const focusIssue = (invoiceIndex: number, field: string) => {
     setSelected(invoiceIndex);
@@ -89,9 +73,7 @@ export function ImportAndIssueSandbox({ domain, onPreview, strips, registeredTem
       focusFormElement(document.getElementById(id));
     });
   };
-  const handleXmlClick = (target: EventTarget) => {
-    const next = xmlSelectionFromClick(target, invoices.length);
-    if (!next) return;
+  const handleXmlSelection = (next: XmlSelection) => {
     setSelected(next.invoiceIndex);
     setFocusedXml(next);
     requestAnimationFrame(() => focusXmlFormField(document.querySelector<HTMLElement>("#import-issue-editor .form-panel"), next, { InvNo: "issue-field-InvNo", TaxAuthorityCode: "issue-field-TaxAuthorityCode" }));
@@ -115,14 +97,7 @@ export function ImportAndIssueSandbox({ domain, onPreview, strips, registeredTem
         <ImportInvoiceForm value={current} onChange={next => changeInvoice({ ...next, issueInvNo: current.issueInvNo })} mode={mode} issues={issues[selected]} warnings={warnings.filter(item => item.field !== "issueInvNo")} explanation={null} onCloseExplanation={() => {}} />
       </section>
       <section className="right-column">
-        <section className="response-card request-preview-card" onClick={event => handleXmlClick(event.target)}>
-          <div className="replacement-warning" role="note">API ký số và phát hành thật. Kiểm tra request trước khi gửi.</div>
-          <div className="result-tabs" role="tablist" aria-label="Tạo và phát hành hóa đơn">{[["request", "Request đầy đủ"], ["xml", "XmlData"], ["preview", "Hóa đơn xem trước"], ["sample", "Phản hồi mẫu"]].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}<button type="button" className="copy-button" onClick={() => copy(tab === "xml" ? body.XmlData : tab === "sample" ? sample : request)}><Copy size={14} />Sao chép</button></div>
-          {tab === "preview" ? <InvoiceDocumentPreview value={current} mode={mode} index={selected} issuing /> : <pre className="request-preview">{tab === "xml" ? <HighlightedXml text={body.XmlData} selection={focusedXml} /> : <HighlightedJson text={tab === "sample" ? sample : request} highlightRanges={tab === "request" ? findRawXmlHighlightRanges(request, body.XmlData, focusedXml) : []} displayNewlinesRange={tab === "request" ? findRawXmlValueRange(request, body.XmlData) : undefined} />}</pre>}
-          {(tab === "request" || tab === "xml") && <p className="request-xml-hint">Bấm vào thẻ XML để đến ô nhập tương ứng.</p>}
-          {tab === "sample" && <p>Phản hồi minh họa, chưa gọi API. Máy chủ quyết định số hóa đơn, trạng thái và đường dẫn xem.</p>}
-          {copyStatus && <p role="status" className="live-copy-status">{copyStatus}</p>}
-        </section>
+        <InvoiceApiRequestPanel api="import-and-issue" domain={domain} body={body} sampleText={sample} invoiceCount={invoices.length} focusedXml={focusedXml} onXmlSelection={handleXmlSelection} warning="API ký số và phát hành thật. Kiểm tra request trước khi gửi." ariaLabel="Tạo và phát hành hóa đơn" preview={<InvoiceDocumentPreview value={current} mode={mode} index={selected} issuing />} sampleDetails={<p>Phản hồi minh họa, chưa gọi API. Máy chủ quyết định số hóa đơn, trạng thái và đường dẫn xem.</p>} />
         <section className="response-card replacement-notes"><h3>Kiểm tra request</h3>{issues.some(rows => rows.length) ? <ul>{issues.flatMap((rows, index) => rows.map((item, i) => <li key={`${index}-${i}`}><button type="button" className="replacement-issue" onClick={() => focusIssue(index, item.field)}>Hóa đơn {index + 1}: {item.message}</button></li>))}</ul> : <p>Chưa phát hiện lỗi trong phần dữ liệu kiểm tra tại form.</p>}{warnings.length > 0 && <ul>{warnings.map((warning, index) => <li key={index}>{warning.message}</li>)}</ul>}<p>Chưa xác minh HSM, quyền, ApprovalMode, chứng thư, trạng thái Ikey, dải và ngày ký trên máy chủ.</p></section>
         <LiveInvoiceSend action="import-and-issue" payload={{ invoices, modes, updateCus, ikeyEmail, convert }} issueCount={issues.reduce((total, rows) => total + rows.length, 0)} label={`Gửi và phát hành ${invoices.length} hóa đơn`} />
       </section>

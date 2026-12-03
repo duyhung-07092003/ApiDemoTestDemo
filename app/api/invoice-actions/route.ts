@@ -3,14 +3,12 @@ import { softdreamsEndpoint } from "@/lib/softdreams/config.server";
 import { createAuthen } from "@/lib/softdreams/auth.server";
 import { isSameRequestOrigin } from "@/lib/softdreams/request-origin";
 import { validateInvoiceBatch } from "@/lib/softdreams/invoice-batch";
-import { htmlFormIssues } from "@/lib/softdreams/html-invoice";
 import { issueBody, issueInvoiceIssues, type IssueInvoice, type VatMode } from "@/lib/softdreams/import-and-issue";
 import { buildReplacementBody, initialReplacement, replacementIssues, type ReplacementOptions } from "@/lib/softdreams/replacement-invoice";
 import { initialInvoice, type InvoiceInput } from "@/lib/softdreams/invoice";
 
 export const runtime = "nodejs";
 const MAX_BYTES = 2 * 1024 * 1024;
-type Action = "import-and-issue" | "replace-invoice";
 
 async function readLimited(stream: ReadableStream<Uint8Array> | null) {
   if (!stream) return "";
@@ -79,34 +77,44 @@ function replacementOptions(value: unknown): ReplacementOptions {
   return value as ReplacementOptions;
 }
 
+function prepareIssue(input: Record<string, unknown>): Record<string, unknown> {
+  if (!Array.isArray(input.invoices) || input.invoices.length < 1 || input.invoices.length > 50) throw new Error("Mỗi gói cần từ 1 đến 50 hóa đơn.");
+  if (!Array.isArray(input.modes) || input.modes.length !== input.invoices.length) throw new Error("Số mẫu thuế không khớp số hóa đơn.");
+  if (typeof input.updateCus !== "boolean" || typeof input.convert !== "boolean") throw new Error("Cờ request không hợp lệ.");
+  const ikeyEmail = string(input.ikeyEmail, "IkeyEmail");
+  const modes = input.modes.map(mode);
+  const issueNumbers = input.invoices.map((row, index) => string(isRecord(row) ? row.issueInvNo : undefined, "Hóa đơn " + (index + 1) + ": InvNo", 20));
+  const clean = validateInvoiceBatch(input.invoices);
+  if (clean.some(row => row.profile !== "tt78" || row.convert !== 0)) throw new Error("Form phát hành cần mẫu TT78 và dữ liệu Unicode.");
+  const invoices: IssueInvoice[] = clean.map((row, index) => ({ ...row, issueInvNo: issueNumbers[index] }));
+  invoices.forEach((row, index) => {
+    const issues = issueInvoiceIssues(row, modes[index]);
+    if (issues.length) throw new Error(`Hóa đơn ${index + 1}: ${issues[0].message}`);
+  });
+  return issueBody(invoices, modes, input.updateCus, ikeyEmail, input.convert);
+}
+
+function prepareReplacement(input: Record<string, unknown>): Record<string, unknown> {
+  const invoice = invoiceShape(input.invoice);
+  const vatMode = mode(input.mode);
+  const options = replacementOptions(input.options);
+  if (invoice.profile !== "tt78" || invoice.convert !== 0) throw new Error("Form thay thế cần mẫu TT78 và dữ liệu Unicode.");
+  const issues = replacementIssues(invoice, vatMode, options);
+  if (issues.length) throw new Error(issues[0].message);
+  return buildReplacementBody(invoice, vatMode, options);
+}
+
+const actionPreparers = {
+  "import-and-issue": prepareIssue,
+  "replace-invoice": prepareReplacement,
+} satisfies Partial<Record<keyof typeof SOFTDREAMS_APIS, (input: Record<string, unknown>) => Record<string, unknown>>>;
+type Action = keyof typeof actionPreparers;
+
 function prepare(input: unknown): { action: Action; body: Record<string, unknown> } {
   if (!isRecord(input)) throw new Error("Request không hợp lệ.");
-  if (input.action === "import-and-issue") {
-    if (!Array.isArray(input.invoices) || input.invoices.length < 1 || input.invoices.length > 50) throw new Error("Mỗi gói cần từ 1 đến 50 hóa đơn.");
-    if (!Array.isArray(input.modes) || input.modes.length !== input.invoices.length) throw new Error("Số mẫu thuế không khớp số hóa đơn.");
-    if (typeof input.updateCus !== "boolean" || typeof input.convert !== "boolean") throw new Error("Cờ request không hợp lệ.");
-    const ikeyEmail = string(input.ikeyEmail, "IkeyEmail");
-    const modes = input.modes.map(mode);
-    const issueNumbers = input.invoices.map((row, index) => string(isRecord(row) ? row.issueInvNo : undefined, "Hóa đơn " + (index + 1) + ": InvNo", 20));
-    const clean = validateInvoiceBatch(input.invoices);
-    if (clean.some(row => row.profile !== "tt78" || row.convert !== 0)) throw new Error("Form phát hành cần mẫu TT78 và dữ liệu Unicode.");
-    const invoices: IssueInvoice[] = clean.map((row, index) => ({ ...row, issueInvNo: issueNumbers[index] }));
-    invoices.forEach((row, index) => {
-      const issues = [...htmlFormIssues(row, modes[index]), ...issueInvoiceIssues(row, modes[index])];
-      if (issues.length) throw new Error(`Hóa đơn ${index + 1}: ${issues[0].message}`);
-    });
-    return { action: "import-and-issue", body: issueBody(invoices, modes, input.updateCus, ikeyEmail, input.convert) };
-  }
-  if (input.action === "replace-invoice") {
-    const invoice = invoiceShape(input.invoice);
-    const vatMode = mode(input.mode);
-    const options = replacementOptions(input.options);
-    if (invoice.profile !== "tt78" || invoice.convert !== 0) throw new Error("Form thay thế cần mẫu TT78 và dữ liệu Unicode.");
-    const issues = replacementIssues(invoice, vatMode, options);
-    if (issues.length) throw new Error(issues[0].message);
-    return { action: "replace-invoice", body: buildReplacementBody(invoice, vatMode, options) };
-  }
-  throw new Error("API không được hỗ trợ.");
+  const action = input.action;
+  if (typeof action !== "string" || !Object.hasOwn(actionPreparers, action)) throw new Error("API không được hỗ trợ.");
+  return { action: action as Action, body: actionPreparers[action as Action](input) };
 }
 
 export async function POST(request: Request) {
