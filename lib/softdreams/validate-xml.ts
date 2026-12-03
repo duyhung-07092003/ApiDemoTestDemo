@@ -4,9 +4,15 @@ import { amountInWordsVnd } from "./amount-in-words";
 import { vat8SnapshotWarning } from "./vat8-snapshot";
 import { roundInvoiceMoney } from "./multi-vat";
 import { initialReplacement, replacementParameterIssues, replacementDateIssues, type ReplacementOptions } from "./replacement-invoice";
+import { SOFTDREAMS_APIS } from "./endpoints";
 export type XmlIssue = { level: "error" | "warning"; path: string; message: string; suggestion: string };
 export type XmlOptions = { household: boolean; businessCustomer: boolean; specialGoods: boolean; api?: string; profile?: string; specialInvoice?: string; pattern?: string; serial?: string; vatMode?: "single" | "multi"; operation?: "replacement"; originalDate?: string };
 export type XmlReport = { issues: XmlIssue[]; invoices: number; formatted: string; normalizedXml?: string; extractedFromRequest?: boolean };
+const XML_API_PATHS = {
+  invoice: [SOFTDREAMS_APIS.invoice.path],
+  "import-and-issue": [SOFTDREAMS_APIS["import-and-issue"].path, "/api/publish/importAndPublishInvoice"],
+  "replace-invoice": [SOFTDREAMS_APIS["replace-invoice"].path],
+} as const;
 const children = (node: Element, name: string) => Array.from(node.children).filter((child) => child.tagName === name);
 const text = (node: Element, name: string) => children(node, name)[0]?.textContent?.trim() || "";
 const invoiceTags = new Set(("Ikey Fkey InvNo LocationCode LocationName LocationAddress StoreCode StoreName CusCode Buyer CusName CusEmails Email EmailCC CusAddress CusBankName CusBankNo CusPhone CusTaxCode CusIdentification PassportNo ProvinceCode ProvinceName CommuneCode CommuneName PaymentMethod ArisingDate ExchangeRate CurrencyUnit Extra Products Total VATRate VATRateOther VATAmount Amount Discount DiscountAmount AmountInWords ListAttachNum ListAttachDate GrossValue GrossValue0 GrossValue5 GrossValue8 GrossValue10 GrossValueNDeclared GrossValueContractor VatAmount0 VatAmount5 VatAmount8 VatAmount10 VatAmountNDeclared VatAmountContractor Amount0 Amount5 Amount8 Amount10 AmountNDeclared AmountOther GrossCTTC VatAmountCTTC AmountCTTC").split(" "));
@@ -274,7 +280,7 @@ export function validateXmlDocument(document: Document, options: XmlOptions): Xm
 
 export function validateXmlData(source: string, options: XmlOptions): XmlReport {
   const fail = (message: string, suggestion: string): XmlReport => ({ issues: [{ level: "error", path: "/", message, suggestion }], invoices: 0, formatted: "" });
-  if (options.api && !["invoice", "replace-invoice", "import-and-issue"].includes(options.api)) return fail("Chưa có bộ quy tắc nghiệp vụ cho API đã chọn.", "Chọn API có bộ quy tắc XML tương ứng.");
+  if (options.api && !Object.hasOwn(XML_API_PATHS, options.api)) return fail("Chưa có bộ quy tắc nghiệp vụ cho API đã chọn.", "Chọn API có bộ quy tắc XML tương ứng.");
   if (options.profile && !["tt78", "receipt"].includes(options.profile)) return fail("Loại mẫu chưa được hỗ trợ kiểm tra.", "Chọn đúng loại mẫu có bộ quy tắc hoặc bổ sung tài liệu XML riêng.");
   if (!source.trim()) return fail("Chưa nhập XmlData.", "Dán XML bắt đầu bằng <Invoices>.");
   const unescapeTagSlashes = (value: string) => value.replace(/\\([<>])/g, "$1");
@@ -288,7 +294,7 @@ export function validateXmlData(source: string, options: XmlOptions): XmlReport 
     const match = /^(\S+)\s+(\S+)/.exec(line);
     try {
       const url = new URL(match![2], "https://validator.local");
-      const expected = options.api === "replace-invoice" ? ["/api/business/replaceinvoice"] : options.api === "import-and-issue" ? ["/api/publish/importandissueinvoice", "/api/publish/importandpublishinvoice"] : ["/api/publish/importinvoice"];
+      const expected = XML_API_PATHS[(options.api ?? "invoice") as keyof typeof XML_API_PATHS].map(path => path.toLowerCase());
       if (match![1].toUpperCase() !== "POST" || !expected.includes(url.pathname.toLowerCase().replace(/\/$/, ""))) return fail("Request không khớp API đã chọn.", "Dùng đúng phương thức POST và đường dẫn của API đang kiểm tra.");
     } catch { return fail("URL request không hợp lệ.", "Kiểm tra dòng POST và URL đầu request."); }
   }

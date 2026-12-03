@@ -17,3 +17,7 @@
 5. Thêm API vào menu trong `api-sandbox.tsx`, kiểu action của `LiveInvoiceSend`, rồi viết test cho body/XML/validation và route giả lập upstream. Test giao diện click XML, click lỗi; không bấm gửi thật trong test UI.
 
 Không đưa quy tắc riêng của API mới vào `invoiceIssues()` hoặc `htmlInvoiceIssues()` nếu các API hiện tại không cùng dùng quy tắc đó. Cách này giữ kiểm tra chung ổn định và để mỗi nghiệp vụ mở rộng độc lập.
+
+## Điểm cần xử lý khi mở rộng loại dải
+
+Danh mục dải có `specialInvoice = 4`, nhưng `validate.ts` hiện chỉ chấp nhận 0–3 và `special-rules.ts` chưa có bộ quy tắc Extra riêng cho loại 4. Trước khi dùng dải này để gửi thật, cần xác nhận cấu trúc Extra từ API rồi thêm nhánh kiểm tra và form tương ứng; không áp quy tắc của loại 3 cho loại 4.
