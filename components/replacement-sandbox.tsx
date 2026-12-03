@@ -10,6 +10,8 @@ import { applyInvoiceRange } from "@/lib/softdreams/invoice-range";
 import { ImportInvoiceForm } from "./import-invoice-form";
 import { InvoiceDocumentPreview } from "./invoice-document-preview";
 import { HighlightedJson } from "./response-panel";
+import { HighlightedXml, findRawXmlHighlightRanges, findRawXmlValueRange, xmlSelectionFromClick, focusFormElement, focusXmlFormField } from "./request-xml-preview";
+import type { XmlSelection } from "@/lib/softdreams/xml-selection";
 import { StyledSelect } from "./styled-select";
 import { DateInput } from "./date-input";
 import { LiveInvoiceSend } from "./live-invoice-send";
@@ -21,6 +23,7 @@ export function ReplacementSandbox({ domain, onPreview }: { domain: string; onPr
   const [options, setOptions] = useState<ReplacementOptions>(() => structuredClone(initialReplacement));
   const [mode, setMode] = useState<"single" | "multi">("single");
   const [tab, setTab] = useState("request");
+  const [focusedXml, setFocusedXml] = useState<XmlSelection | null>(null);
   const [copyStatus, setCopyStatus] = useState("");
   const update = <K extends keyof ReplacementOptions>(key: K, value: ReplacementOptions[K]) => setOptions(previous => ({ ...previous, [key]: value }));
   const body = useMemo(() => buildReplacementBody(invoice, mode, options), [invoice, mode, options]);
@@ -45,11 +48,15 @@ export function ReplacementSandbox({ domain, onPreview }: { domain: string; onPr
   };
   const focusIssue = (field: string) => {
     const element = document.getElementById(fieldId(field)) ?? document.getElementById(`invoice-field-${encodeURIComponent(field)}`);
-    if (!element) return;
-    document.querySelectorAll("[data-issue-focused]").forEach(node => node.removeAttribute("data-issue-focused"));
-    let details = element.closest("details"); while (details) { details.open = true; details = details.parentElement?.closest("details") ?? null; }
-    element.setAttribute("data-issue-focused", "true"); element.scrollIntoView({ behavior: "smooth", block: "center" });
-    element.querySelector<HTMLElement>("input, select, textarea, .styled-select-trigger, .date-picker-trigger")?.focus({ preventScroll: true });
+    focusFormElement(element);
+  };
+  const handleXmlClick = (target: EventTarget) => {
+    const next = xmlSelectionFromClick(target, 1);
+    if (!next) return;
+    setFocusedXml(next);
+    requestAnimationFrame(() => focusXmlFormField(document.querySelector<HTMLElement>(".replacement-sandbox .form-panel"), next, {
+      InvNo: fieldId("invNo"), AdjustReplaceReasonCode: fieldId("reasonCode"), ProcessInvNote: fieldId("note"),
+    }));
   };
   const field = (key: string, label: string, control: ReactNode, hint?: string) => <label key={key} id={fieldId(key)} className="field" data-invalid={issues.some(issue => issue.field === key) || undefined}><span>{label}</span>{control}{hint && <small className="import-input-rule">{hint}</small>}{issues.filter(issue => issue.field === key).map((issue, i) => <small className="field-validation-message" key={i}>{issue.message}</small>)}</label>;
   const input = (key: "originalIkey" | "reasonCode" | "note" | "invNo" | "attachment") => <input value={options[key]} onChange={event => update(key, event.target.value)} />;
@@ -78,10 +85,11 @@ export function ReplacementSandbox({ domain, onPreview }: { domain: string; onPr
         <ImportInvoiceForm value={invoice} onChange={setInvoice} mode={mode} issues={issues} warnings={warnings} rootTag="ReplaceInv" explanation={null} onCloseExplanation={() => {}} />
       </section>
       <section className="right-column">
-        <section className="response-card request-preview-card">
+        <section className="response-card request-preview-card" onClick={event => handleXmlClick(event.target)}>
           <div className="replacement-warning" role="note">API ký số và thay thế thật. Kiểm tra request trước khi gửi.</div>
           <div className="result-tabs" role="tablist" aria-label="Thay thế hóa đơn">{[["request", "Request đầy đủ"], ["xml", "XmlData"], ["preview", "Hóa đơn xem trước"], ["sample", "Phản hồi mẫu"]].map(([id, label]) => <button type="button" role="tab" key={id} aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}<button type="button" className="copy-button" onClick={() => copy(tab === "xml" ? body.XmlData : tab === "sample" ? JSON.stringify(replacementSample(invoice, options), null, 2) : request)}><Copy size={14} />Sao chép</button></div>
-          {tab === "preview" ? <InvoiceDocumentPreview value={invoice} mode={mode} index={0} replacement /> : <pre className="request-preview"><HighlightedJson text={tab === "xml" ? body.XmlData : tab === "sample" ? JSON.stringify(replacementSample(invoice, options), null, 2) : request} /></pre>}
+          {tab === "preview" ? <InvoiceDocumentPreview value={invoice} mode={mode} index={0} replacement /> : <pre className="request-preview">{tab === "xml" ? <HighlightedXml text={body.XmlData} selection={focusedXml} /> : <HighlightedJson text={tab === "sample" ? JSON.stringify(replacementSample(invoice, options), null, 2) : request} highlightRanges={tab === "request" ? findRawXmlHighlightRanges(request, body.XmlData, focusedXml) : []} displayNewlinesRange={tab === "request" ? findRawXmlValueRange(request, body.XmlData) : undefined} />}</pre>}
+          {(tab === "request" || tab === "xml") && <p className="request-xml-hint">Bấm vào thẻ XML để đến ô nhập tương ứng.</p>}
           {tab === "sample" && <div className="replacement-notes"><p>Phản hồi tĩnh minh họa, chưa gửi API. KeyDocumentStatus dùng giá trị thật do server trả, chưa suy ý nghĩa số 0/1.</p><ul><li>400: thiếu Ikey/RelatedInvoice, thiếu HSM, mã lý do sai hoặc chứng thư lỗi.</li><li>403: ApprovalMode đang bật.</li><li>404: không tìm thấy hóa đơn gốc.</li><li>409: trạng thái gốc/CQT, Ikey mới hoặc quy tắc ngày không hợp lệ.</li><li>406: năm tạo lập khác năm trên Pattern.</li><li>412: gửi InvNo nhưng chưa bật InsertToStrip.</li><li>500: lỗi bất ngờ phía máy chủ.</li></ul></div>}
           {copyStatus && <p role="status" className="live-copy-status">{copyStatus}</p>}
         </section>

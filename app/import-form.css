@@ -235,6 +235,7 @@
 .import-content-form .field[data-xml-tag="AmountInWords"] { grid-column: 1 / -1; }
 .request-preview [data-xml-preview-tag] { cursor: pointer; }
 .request-preview [data-xml-preview-tag]:hover { background: #f9731638; border-radius: 3px; }
+.request-xml-hint { margin: 0; padding: 8px 14px 12px; color: var(--ui-muted); font-size: 12px; }
 .import-section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 20px 0 12px; padding-bottom: 10px; border-bottom: 1px solid var(--ui-line); }
 .import-section-heading h4 { margin: 0; font-size: 16px; }
 .import-section-heading > .styled-select-trigger { max-width: 240px; }

@@ -1,11 +1,11 @@
 import { getSoftdreamsDomain } from "@/lib/softdreams/config.server";
 import { createAuthen } from "@/lib/softdreams/auth.server";
+import { isSameRequestOrigin } from "@/lib/softdreams/request-origin";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) {
+  if (!isSameRequestOrigin(request)) {
     return Response.json({ message: "Origin không được phép." }, { status: 403 });
   }
 

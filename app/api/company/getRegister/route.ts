@@ -1,10 +1,11 @@
 import { getSoftdreamsDomain } from "@/lib/softdreams/config.server";
 import { createAuthen } from "@/lib/softdreams/auth.server";
+import { isSameRequestOrigin } from "@/lib/softdreams/request-origin";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  if (request.headers.get("origin") && request.headers.get("origin") !== new URL(request.url).origin) return Response.json({ message: "Origin không được phép." }, { status: 403 });
+  if (!isSameRequestOrigin(request)) return Response.json({ message: "Origin không được phép." }, { status: 403 });
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20000);
   try {

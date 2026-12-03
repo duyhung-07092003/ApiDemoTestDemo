@@ -11,6 +11,8 @@ import { ImportInvoiceForm } from "./import-invoice-form";
 import { InvoiceSetupWizard } from "./invoice-setup-wizard";
 import { InvoiceDocumentPreview } from "./invoice-document-preview";
 import { HighlightedJson } from "./response-panel";
+import { HighlightedXml, findRawXmlHighlightRanges, findRawXmlValueRange, xmlSelectionFromClick, focusFormElement, focusXmlFormField } from "./request-xml-preview";
+import type { XmlSelection } from "@/lib/softdreams/xml-selection";
 import { LiveInvoiceSend } from "./live-invoice-send";
 
 export type IssuePreview = { xml: string; request: string; pattern: string; serial: string; specialInvoice: string; vatMode: VatMode };
@@ -24,6 +26,7 @@ export function ImportAndIssueSandbox({ domain, onPreview, strips, registeredTem
   const [ikeyEmail, setIkeyEmail] = useState("");
   const [convert, setConvert] = useState(false);
   const [tab, setTab] = useState("request");
+  const [focusedXml, setFocusedXml] = useState<XmlSelection | null>(null);
   const [copyStatus, setCopyStatus] = useState("");
   const [rangeType, setRangeType] = useState("");
   const [showAllPatterns, setShowAllPatterns] = useState(false);
@@ -79,6 +82,20 @@ export function ImportAndIssueSandbox({ domain, onPreview, strips, registeredTem
     } catch { setCopyStatus("Không sao chép được; hãy chọn nội dung để sao chép thủ công."); }
   };
   const changeInvoice = (next: IssueInvoice) => setInvoices(rows => rows.map((row, index) => index === selected ? next : row));
+  const focusIssue = (invoiceIndex: number, field: string) => {
+    setSelected(invoiceIndex);
+    requestAnimationFrame(() => {
+      const id = field === "issueInvNo" ? "issue-field-InvNo" : `invoice-field-${encodeURIComponent(field)}`;
+      focusFormElement(document.getElementById(id));
+    });
+  };
+  const handleXmlClick = (target: EventTarget) => {
+    const next = xmlSelectionFromClick(target, invoices.length);
+    if (!next) return;
+    setSelected(next.invoiceIndex);
+    setFocusedXml(next);
+    requestAnimationFrame(() => focusXmlFormField(document.querySelector<HTMLElement>("#import-issue-editor .form-panel"), next, { InvNo: "issue-field-InvNo", TaxAuthorityCode: "issue-field-TaxAuthorityCode" }));
+  };
   const sample = JSON.stringify({ Status: 2, Message: "Ok", Data: { Pattern: body.Pattern ?? "<Pattern do server chọn>", Serial: body.Serial ?? "<Serial do server chọn>", KeyInvoiceNo: Object.fromEntries(invoices.map(row => [row.ikey, "<số được cấp>"])), Invoices: [{ InvoiceStatus: "Đã ký", No: "<số được cấp>", LinkView: "<đường dẫn xem>", TCTCheckStatus: "<trạng thái do server trả>" }] } }, null, 2);
   return <section className="replacement-sandbox">
     <header className="replacement-heading"><h1>API importAndIssueInvoice — Tạo và phát hành hóa đơn (ký server)</h1><p>Tạo hóa đơn từ XML rồi cấp số, ký số và phát hành ngay trong một lần gọi. Không hoàn tác. Chỉ dùng cho công ty ký server, không bật chế độ duyệt hóa đơn.</p><code>POST {endpoint}</code></header>
@@ -93,13 +110,20 @@ export function ImportAndIssueSandbox({ domain, onPreview, strips, registeredTem
         <label className="import-inline-check"><input type="checkbox" checked={updateCus} onChange={event => setUpdateCus(event.target.checked)} />updateCus · Cập nhật khách hàng (mặc định bật)</label>
         <label className="import-inline-check"><input type="checkbox" checked={convert} onChange={event => setConvert(event.target.checked)} />Convert = 1 · Chuyển XmlData từ TCVN3 sang Unicode</label>
         <h3>Hóa đơn trong gói</h3><div className="invoice-batch-tabs">{invoices.map((row, index) => <button key={index} type="button" className="subtle-button" aria-pressed={selected === index} onClick={() => setSelected(index)}>Hóa đơn {index + 1}{issues[index].length ? ` · ${issues[index].length} lỗi` : ""}</button>)}<button type="button" className="subtle-button" disabled={invoices.length >= 5000} onClick={() => { setInvoices(rows => [...rows, { ...makeInvoice(rows.length), pattern: current.pattern, serial: current.serial }]); setModes(rows => [...rows, mode]); setSelected(invoices.length); }}><Plus size={14} />Thêm hóa đơn</button>{invoices.length > 1 && <button type="button" className="subtle-button" onClick={() => { setInvoices(rows => rows.filter((_, index) => index !== selected)); setModes(rows => rows.filter((_, index) => index !== selected)); setSelected(Math.max(0, selected - 1)); }}><Trash2 size={14} />Xóa</button>}</div>
-        <label className="field" data-invalid={issues[selected].some(item => item.field === "issueInvNo") || undefined}><span>InvNo · Số hóa đơn chờ ký (tùy chọn)</span><input value={current.issueInvNo} onChange={event => changeInvoice({ ...current, issueInvNo: event.target.value })} /><small className="import-input-rule">Chỉ dùng cho dải chờ ký của công ty bật InsertToStrip; nếu không máy chủ trả 412.</small>{issues[selected].filter(item => item.field === "issueInvNo").map((item, index) => <small className="field-validation-message" key={index}>{item.message}</small>)}</label>
-        {current.pattern.trim().toUpperCase()[4] === "M" && <label className="field"><span>TaxAuthorityCode · Mã cơ quan thuế máy tính tiền</span><input value={current.taxAuthorityCode} onChange={event => changeInvoice({ ...current, taxAuthorityCode: event.target.value })} /></label>}
+        <label id="issue-field-InvNo" className="field" data-invalid={issues[selected].some(item => item.field === "issueInvNo") || undefined}><span>InvNo · Số hóa đơn chờ ký (tùy chọn)</span><input value={current.issueInvNo} onChange={event => changeInvoice({ ...current, issueInvNo: event.target.value })} /><small className="import-input-rule">Chỉ dùng cho dải chờ ký của công ty bật InsertToStrip; nếu không máy chủ trả 412.</small>{issues[selected].filter(item => item.field === "issueInvNo").map((item, index) => <small className="field-validation-message" key={index}>{item.message}</small>)}</label>
+        {current.pattern.trim().toUpperCase()[4] === "M" && <label id="issue-field-TaxAuthorityCode" className="field"><span>TaxAuthorityCode · Mã cơ quan thuế máy tính tiền</span><input value={current.taxAuthorityCode} onChange={event => changeInvoice({ ...current, taxAuthorityCode: event.target.value })} /></label>}
         <ImportInvoiceForm value={current} onChange={next => changeInvoice({ ...next, issueInvNo: current.issueInvNo })} mode={mode} issues={issues[selected]} warnings={warnings.filter(item => item.field !== "issueInvNo")} explanation={null} onCloseExplanation={() => {}} />
       </section>
       <section className="right-column">
-        <section className="response-card request-preview-card"><div className="replacement-warning" role="note">API ký số và phát hành thật. Kiểm tra request trước khi gửi.</div><div className="result-tabs" role="tablist" aria-label="Tạo và phát hành hóa đơn">{[["request", "Request đầy đủ"], ["xml", "XmlData"], ["preview", "Hóa đơn xem trước"], ["sample", "Phản hồi mẫu"]].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}<button type="button" className="copy-button" onClick={() => copy(tab === "xml" ? body.XmlData : tab === "sample" ? sample : request)}><Copy size={14} />Sao chép</button></div>{tab === "preview" ? <InvoiceDocumentPreview value={current} mode={mode} index={selected} issuing /> : <pre className="request-preview"><HighlightedJson text={tab === "xml" ? body.XmlData : tab === "sample" ? sample : request} /></pre>}{tab === "sample" && <p>Phản hồi minh họa, chưa gọi API. Máy chủ quyết định số hóa đơn, trạng thái và đường dẫn xem.</p>}{copyStatus && <p role="status" className="live-copy-status">{copyStatus}</p>}</section>
-        <section className="response-card replacement-notes"><h3>Kiểm tra request</h3>{issues.some(rows => rows.length) ? <ul>{issues.flatMap((rows, index) => rows.map((item, i) => <li key={`${index}-${i}`}><button type="button" className="replacement-issue" onClick={() => { setSelected(index); requestAnimationFrame(() => document.getElementById(`invoice-field-${encodeURIComponent(item.field)}`)?.scrollIntoView({ behavior: "smooth", block: "center" })); }}>Hóa đơn {index + 1}: {item.message}</button></li>))}</ul> : <p>Chưa phát hiện lỗi trong phần dữ liệu kiểm tra tại form.</p>}{warnings.length > 0 && <ul>{warnings.map((warning, index) => <li key={index}>{warning.message}</li>)}</ul>}<p>Chưa xác minh HSM, quyền, ApprovalMode, chứng thư, trạng thái Ikey, dải và ngày ký trên máy chủ.</p></section>
+        <section className="response-card request-preview-card" onClick={event => handleXmlClick(event.target)}>
+          <div className="replacement-warning" role="note">API ký số và phát hành thật. Kiểm tra request trước khi gửi.</div>
+          <div className="result-tabs" role="tablist" aria-label="Tạo và phát hành hóa đơn">{[["request", "Request đầy đủ"], ["xml", "XmlData"], ["preview", "Hóa đơn xem trước"], ["sample", "Phản hồi mẫu"]].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}<button type="button" className="copy-button" onClick={() => copy(tab === "xml" ? body.XmlData : tab === "sample" ? sample : request)}><Copy size={14} />Sao chép</button></div>
+          {tab === "preview" ? <InvoiceDocumentPreview value={current} mode={mode} index={selected} issuing /> : <pre className="request-preview">{tab === "xml" ? <HighlightedXml text={body.XmlData} selection={focusedXml} /> : <HighlightedJson text={tab === "sample" ? sample : request} highlightRanges={tab === "request" ? findRawXmlHighlightRanges(request, body.XmlData, focusedXml) : []} displayNewlinesRange={tab === "request" ? findRawXmlValueRange(request, body.XmlData) : undefined} />}</pre>}
+          {(tab === "request" || tab === "xml") && <p className="request-xml-hint">Bấm vào thẻ XML để đến ô nhập tương ứng.</p>}
+          {tab === "sample" && <p>Phản hồi minh họa, chưa gọi API. Máy chủ quyết định số hóa đơn, trạng thái và đường dẫn xem.</p>}
+          {copyStatus && <p role="status" className="live-copy-status">{copyStatus}</p>}
+        </section>
+        <section className="response-card replacement-notes"><h3>Kiểm tra request</h3>{issues.some(rows => rows.length) ? <ul>{issues.flatMap((rows, index) => rows.map((item, i) => <li key={`${index}-${i}`}><button type="button" className="replacement-issue" onClick={() => focusIssue(index, item.field)}>Hóa đơn {index + 1}: {item.message}</button></li>))}</ul> : <p>Chưa phát hiện lỗi trong phần dữ liệu kiểm tra tại form.</p>}{warnings.length > 0 && <ul>{warnings.map((warning, index) => <li key={index}>{warning.message}</li>)}</ul>}<p>Chưa xác minh HSM, quyền, ApprovalMode, chứng thư, trạng thái Ikey, dải và ngày ký trên máy chủ.</p></section>
         <LiveInvoiceSend action="import-and-issue" payload={{ invoices, modes, updateCus, ikeyEmail, convert }} issueCount={issues.reduce((total, rows) => total + rows.length, 0)} label={`Gửi và phát hành ${invoices.length} hóa đơn`} />
       </section>
     </div>}

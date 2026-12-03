@@ -41,6 +41,7 @@ import { ImportInvoiceForm } from "./import-invoice-form";
 import { InvoiceLivePreview } from "./invoice-live-preview";
 import { companyPreview, type CompanySimulation } from "@/lib/softdreams/company-preview";
 import type { XmlScope, XmlSelection } from "@/lib/softdreams/xml-selection";
+import { HighlightedXml, findRawXmlHighlightRanges, findRawXmlValueRange, xmlSelectionFromClick, focusXmlFormField } from "./request-xml-preview";
 import { IMPORT_FIELD_HELP } from "@/lib/softdreams/import-field-help";
 import { buildHtmlInvoiceBatch, toHtmlVatInvoice, htmlFormIssues } from "@/lib/softdreams/html-invoice";
 import { recalculateMultiVatProduct, syncMultiVatInvoice } from "@/lib/softdreams/multi-vat";
@@ -117,115 +118,6 @@ function Help({ children }: { children: string }) {
       <span role="tooltip">{children}</span>
     </span>
   );
-}
-
-function HighlightedXml({ text, selection }: { text: string; selection: XmlSelection | null }) {
-  const segments = text.split(/(<\/?[A-Za-z_][\w:.-]*(?:\s[^<>]*?)?\/?>)/g);
-  let insideElementValue = false;
-  let productCount = -1;
-  let feeCount = -1;
-  let invoiceIndex = -1;
-  let activeProduct: number | null = null;
-  let activeFee: number | null = null;
-
-  return (
-    <>
-      {segments.map((segment, index) => {
-        const isTag = /^<\/?[A-Za-z_][\w:.-]*(?:\s[^<>]*?)?\/?>$/.test(segment);
-        if (!isTag) {
-          return insideElementValue && /\S/.test(segment) ? (
-            <span className="xml-value" key={index}>
-              {segment}
-            </span>
-          ) : (
-            <span key={index}>{segment}</span>
-          );
-        }
-
-        const isClosingTag = /^<\//.test(segment);
-        const isSelfClosingTag = /\/>$/.test(segment);
-        const tagName = segment.match(/^<\/?([A-Za-z_][\w:.-]*)/)?.[1];
-        if (tagName === "Invoice" && !isClosingTag) { invoiceIndex += 1; productCount = -1; feeCount = -1; }
-        if (tagName === "Product") {
-          if (isClosingTag) activeProduct = null;
-          else { productCount += 1; activeProduct = productCount; }
-        }
-        if (tagName === "InvoiceFee") {
-          if (isClosingTag) activeFee = null;
-          else { feeCount += 1; activeFee = feeCount; }
-        }
-        const matchesScope = selection?.scope === "product" ? activeProduct === selection.index
-          : selection?.scope === "fee" ? activeFee === selection.index
-          : activeProduct === null && activeFee === null;
-        const isFocused = tagName === selection?.tag && matchesScope && invoiceIndex === selection?.invoiceIndex;
-        if (isClosingTag) insideElementValue = false;
-        else if (!isSelfClosingTag) insideElementValue = true;
-
-        return (
-          <span className={`xml-tag${isFocused ? " xml-tag-focused" : ""}`} data-xml-preview-tag={tagName} data-invoice-index={invoiceIndex} data-xml-preview-scope={activeProduct !== null ? "product" : activeFee !== null ? "fee" : "invoice"} data-xml-preview-index={activeProduct ?? activeFee ?? undefined} key={index}>
-            {segment}
-          </span>
-        );
-      })}
-    </>
-  );
-}
-
-function findRawXmlHighlightRanges(requestText: string, xmlText: string, selection: XmlSelection | null) {
-  const bodyStart = requestText.indexOf("\n\n") + 2;
-  const serializedXml = JSON.stringify(xmlText);
-  const xmlValueStart = requestText.indexOf(serializedXml, bodyStart);
-  if (bodyStart < 2 || xmlValueStart < 0) return [];
-  const matches: Array<{ start: number; end: number; className: string; xmlSelection?: XmlSelection }> = [];
-  let productCount = -1;
-  let feeCount = -1;
-  let invoiceIndex = -1;
-  let activeProduct: number | null = null;
-  let activeFee: number | null = null;
-  const segments = xmlText.split(/(<\/?[A-Za-z_][\w:.-]*(?:\s[^<>]*?)?\/?>)/g);
-  let serializedOffset = 0;
-  let insideElementValue = false;
-  for (const segment of segments) {
-    const serializedLength = JSON.stringify(segment).length - 2;
-    const isTag = /^<\/?[A-Za-z_][\w:.-]*(?:\s[^<>]*?)?\/?>$/.test(segment);
-    let className: string | undefined;
-    let xmlSelection: XmlSelection | undefined;
-    if (isTag) {
-      const closing = /^<\//.test(segment);
-      const selfClosing = /\/>$/.test(segment);
-      const name = segment.match(/^<\/?([A-Za-z_][\w:.-]*)/)?.[1];
-      if (name === "Invoice" && !closing) { invoiceIndex += 1; productCount = -1; feeCount = -1; }
-      if (name === "Product") {
-        if (closing) activeProduct = null;
-        else { productCount += 1; activeProduct = productCount; }
-      }
-      if (name === "InvoiceFee") {
-        if (closing) activeFee = null;
-        else { feeCount += 1; activeFee = feeCount; }
-      }
-      if (name && invoiceIndex >= 0) xmlSelection = { tag: name, invoiceIndex, scope: activeProduct !== null ? "product" : activeFee !== null ? "fee" : "invoice", ...(activeProduct !== null || activeFee !== null ? { index: activeProduct ?? activeFee! } : {}) };
-      const matchesScope = selection?.scope === "product" ? activeProduct === selection.index
-        : selection?.scope === "fee" ? activeFee === selection.index
-        : activeProduct === null && activeFee === null;
-      className = selection?.tag === name && matchesScope && invoiceIndex === selection?.invoiceIndex ? "json-focus" : "raw-xml-tag";
-      if (closing) insideElementValue = false;
-      else if (!selfClosing) insideElementValue = true;
-    } else if (insideElementValue && /\S/.test(segment)) className = "raw-xml-value";
-    if (className) {
-      const start = xmlValueStart + 1 + serializedOffset;
-      const end = start + serializedLength;
-      matches.push({ start, end, className, xmlSelection });
-    }
-    serializedOffset += serializedLength;
-  }
-  return matches;
-}
-
-function findRawXmlValueRange(requestText: string, xmlText: string) {
-  const bodyStart = requestText.indexOf("\n\n") + 2;
-  const serializedXml = JSON.stringify(xmlText);
-  const start = requestText.indexOf(serializedXml, bodyStart);
-  return bodyStart >= 2 && start >= 0 ? { start, end: start + serializedXml.length } : undefined;
 }
 
 export function ApiSandbox({ domain }: { domain: string }) {
@@ -1810,18 +1702,11 @@ export function ApiSandbox({ domain }: { domain: string }) {
               {/* Request body preview */}
               <section className="response-card request-preview-card" onClick={(event) => {
                 if (template !== "invoice") return;
-                const node = (event.target as Element).closest<HTMLElement>("[data-xml-preview-tag]");
-                if (!node?.dataset.xmlPreviewTag) return;
-                const invoiceIndex = Number(node.dataset.invoiceIndex);
-                if (!Number.isInteger(invoiceIndex) || invoiceIndex < 0 || invoiceIndex >= invoices.length) return;
-                const next: XmlSelection = { tag: node.dataset.xmlPreviewTag, invoiceIndex, scope: node.dataset.xmlPreviewScope as XmlScope, ...(node.dataset.xmlPreviewIndex !== undefined ? { index: Number(node.dataset.xmlPreviewIndex) } : {}) };
-                selectInvoice(invoiceIndex); setExplanation(next); setFocusedXml(next);
+                const next = xmlSelectionFromClick(event.target, invoices.length);
+                if (!next) return;
+                selectInvoice(next.invoiceIndex); setExplanation(next); setFocusedXml(next);
                 requestAnimationFrame(() => {
-                  const field = Array.from(document.querySelectorAll<HTMLElement>(".form-panel [data-xml-tag]")).find((element) => element.dataset.xmlTag === next.tag && (element.dataset.xmlScope ?? "invoice") === next.scope && (next.index === undefined || Number(element.dataset.xmlIndex) === next.index));
-                  let details = field?.closest("details");
-                  while (details) { details.open = true; details = details.parentElement?.closest("details") ?? null; }
-                  field?.scrollIntoView({ behavior: "smooth", block: "center" });
-                  field?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, .styled-select-trigger, .date-picker-trigger')?.focus({ preventScroll: true });
+                  focusXmlFormField(document.querySelector<HTMLElement>(".form-panel"), next);
                 });
               }}>
                 <div className="response-top">

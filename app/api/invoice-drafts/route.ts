@@ -2,6 +2,7 @@ import { buildInvoiceBatch, validateInvoiceBatch } from "@/lib/softdreams/invoic
 import { SOFTDREAMS_APIS } from "@/lib/softdreams/endpoints";
 import { softdreamsEndpoint } from "@/lib/softdreams/config.server";
 import { createAuthen } from "@/lib/softdreams/auth.server";
+import { isSameRequestOrigin } from "@/lib/softdreams/request-origin";
 import { buildHtmlInvoiceBatch, htmlFormIssues, type InvoiceVatMode } from "@/lib/softdreams/html-invoice";
 
 export const runtime = "nodejs";
@@ -25,8 +26,7 @@ async function readLimited(stream: ReadableStream<Uint8Array> | null) {
 }
 
 export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) return Response.json({ message: "Origin không được phép." }, { status: 403 });
+  if (!isSameRequestOrigin(request)) return Response.json({ message: "Origin không được phép." }, { status: 403 });
   let payload;
   let headers: Headers;
   try {

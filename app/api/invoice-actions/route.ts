@@ -1,6 +1,7 @@
 import { SOFTDREAMS_APIS } from "@/lib/softdreams/endpoints";
 import { softdreamsEndpoint } from "@/lib/softdreams/config.server";
 import { createAuthen } from "@/lib/softdreams/auth.server";
+import { isSameRequestOrigin } from "@/lib/softdreams/request-origin";
 import { validateInvoiceBatch } from "@/lib/softdreams/invoice-batch";
 import { htmlFormIssues } from "@/lib/softdreams/html-invoice";
 import { issueBody, issueInvoiceIssues, type IssueInvoice, type VatMode } from "@/lib/softdreams/import-and-issue";
@@ -109,8 +110,7 @@ function prepare(input: unknown): { action: Action; body: Record<string, unknown
 }
 
 export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) return Response.json({ message: "Origin không được phép." }, { status: 403 });
+  if (!isSameRequestOrigin(request)) return Response.json({ message: "Origin không được phép." }, { status: 403 });
   let action: Action;
   let payload: Record<string, unknown>;
   try {
