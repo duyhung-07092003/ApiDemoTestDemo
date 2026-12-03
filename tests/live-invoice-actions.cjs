@@ -28,6 +28,10 @@ async function main() {
     if (String(url).endsWith("/api/publish/importAndIssueInvoice")) {
       assert.equal(body.updateCus, false); assert.match(body.XmlData, /<Invoices>/);
       assert.match(body.XmlData, /<Ikey>AUTO_ISSUE_0001<\/Ikey>/);
+    } else if (String(url).endsWith("/api/business/adjustInvoice")) {
+      assert.equal(body.Ikey, "AUTO_ORIG_0001"); assert.match(body.XmlData, /^<AdjustInv>/);
+      assert.match(body.XmlData, /<Type>2<\/Type>/);
+      assert.ok(!Object.hasOwn(body, "OriginalIkey")); assert.ok(!Object.hasOwn(body, "AdjustReason"));
     } else {
       assert.equal(String(url), "https://tenant.example/api/business/replaceInvoice");
       assert.equal(body.Ikey, "AUTO_ORIG_0001"); assert.match(body.XmlData, /^<ReplaceInv>/);
@@ -38,11 +42,14 @@ async function main() {
   let reply = await POST(makeRequest(issue)); assert.equal(reply.status, 200); assert.equal((await reply.json()).ok, true);
   const replace = { action: "replace-invoice", invoice: { ...invoice, ikey: "AUTO_REP_0001" }, mode: "single", options: { ...structuredClone(initialReplacement), originalIkey: "AUTO_ORIG_0001" } };
   reply = await POST(makeRequest(replace)); assert.equal(reply.status, 200); assert.equal((await reply.json()).ok, true);
+  const adjust = { ...replace, action: "adjust-invoice", invoice: { ...invoice, ikey: "AUTO_ADJ_0001" } };
+  reply = await POST(makeRequest(adjust)); assert.equal(reply.status, 200); assert.equal((await reply.json()).ok, true);
   assert.equal((await POST(makeRequest({ ...issue, action: "unsupported" }))).status, 400);
   assert.equal((await POST(makeRequest({ ...issue, invoices: [{ ...invoice, issueInvNo: "abc" }] }))).status, 400);
   assert.equal((await POST(makeRequest({ ...replace, options: { ...replace.options, originalIkey: "" } }))).status, 400);
   assert.equal((await POST(makeRequest(issue, "https://untrusted.example"))).status, 403);
-  assert.equal(calls, 2);
-  console.log("PASS: live issue and replacement routes use server auth, exact endpoints, validation and origin checks; upstream mocked.");
+  assert.equal((await POST(makeRequest({ ...adjust, options: { ...adjust.options, originalIkey: "" } }))).status, 400);
+  assert.equal(calls, 3);
+  console.log("PASS: live issue, replacement and adjustment routes use server auth, exact endpoints, validation and origin checks; upstream mocked.");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

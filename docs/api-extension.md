@@ -4,7 +4,7 @@
 
 1. `lib/softdreams/endpoints.ts` là nơi duy nhất khai báo method và path của API Softdreams. Domain và tài khoản chỉ đọc trên server từ `config.server.ts` và `auth.server.ts`.
 2. `lib/softdreams/invoice.ts`, `html-invoice.ts` và `validate.ts` giữ dữ liệu hóa đơn, chuyển thành XML và kiểm tra các trường dùng chung. `htmlInvoiceIssues()` ghép kiểm tra hóa đơn và kiểm tra mẫu nhập HTML.
-3. Mỗi nghiệp vụ giữ hàm riêng trong `import-and-issue.ts` hoặc `replacement-invoice.ts`: dựng body, kiểm tra điều kiện riêng và cảnh báo. Các hàm này không gọi mạng, nên dùng được cho form, server và test.
+3. Mỗi nghiệp vụ giữ hàm riêng trong `import-and-issue.ts`, `replacement-invoice.ts` hoặc `adjustment-invoice.ts`: dựng body, kiểm tra điều kiện riêng và cảnh báo. `buildCorrectiveXml()` chia sẻ phần XML hóa đơn cho thay thế và điều chỉnh; mỗi API vẫn giữ root và quy tắc Type riêng. Các hàm này không gọi mạng, nên dùng được cho form, server và test.
 4. `app/api/invoice-actions/route.ts` nhận action, kiểm tra dữ liệu đầu vào bằng hàm `prepare...`, chọn hàm qua `actionPreparers`, tạo Authentication trên server và gửi request thật. Response thật được chuyển về form; request xem trước không thực hiện phát hành.
 5. `InvoiceApiRequestPanel` dựng request đầy đủ, tab XmlData, bản xem trước, phản hồi mẫu và sao chép. `request-xml-preview.tsx` xử lý tô thẻ XML và định vị ô nhập. Mỗi form chỉ cung cấp dữ liệu và hàm chọn ô của mình.
 

@@ -28,7 +28,7 @@ export function HighlightedXml({ text, selection }: { text: string; selection: X
         const isClosingTag = /^<\//.test(segment);
         const isSelfClosingTag = /\/>$/.test(segment);
         const tagName = segment.match(/^<\/?([A-Za-z_][\w:.-]*)/)?.[1];
-        if ((tagName === "Invoice" || tagName === "ReplaceInv") && !isClosingTag) { invoiceIndex += 1; productCount = -1; feeCount = -1; }
+        if ((tagName === "Invoice" || tagName === "ReplaceInv" || tagName === "AdjustInv") && !isClosingTag) { invoiceIndex += 1; productCount = -1; feeCount = -1; }
         if (tagName === "Product") {
           if (isClosingTag) activeProduct = null;
           else { productCount += 1; activeProduct = productCount; }
@@ -77,7 +77,7 @@ export function findRawXmlHighlightRanges(requestText: string, xmlText: string, 
       const closing = /^<\//.test(segment);
       const selfClosing = /\/>$/.test(segment);
       const name = segment.match(/^<\/?([A-Za-z_][\w:.-]*)/)?.[1];
-      if ((name === "Invoice" || name === "ReplaceInv") && !closing) { invoiceIndex += 1; productCount = -1; feeCount = -1; }
+      if ((name === "Invoice" || name === "ReplaceInv" || name === "AdjustInv") && !closing) { invoiceIndex += 1; productCount = -1; feeCount = -1; }
       if (name === "Product") {
         if (closing) activeProduct = null;
         else { productCount += 1; activeProduct = productCount; }

@@ -6,6 +6,7 @@ import { validateInvoiceBatch } from "@/lib/softdreams/invoice-batch";
 import { issueBody, issueInvoiceIssues, type IssueInvoice, type VatMode } from "@/lib/softdreams/import-and-issue";
 import { buildReplacementBody, initialReplacement, replacementIssues, type ReplacementOptions } from "@/lib/softdreams/replacement-invoice";
 import { initialInvoice, type InvoiceInput } from "@/lib/softdreams/invoice";
+import { buildAdjustmentBody, adjustmentIssues } from "@/lib/softdreams/adjustment-invoice";
 
 export const runtime = "nodejs";
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -104,9 +105,20 @@ function prepareReplacement(input: Record<string, unknown>): Record<string, unkn
   return buildReplacementBody(invoice, vatMode, options);
 }
 
+function prepareAdjustment(input: Record<string, unknown>): Record<string, unknown> {
+  const invoice = invoiceShape(input.invoice);
+  const vatMode = mode(input.mode);
+  const options = replacementOptions(input.options);
+  if (invoice.profile !== "tt78" || invoice.convert !== 0) throw new Error("Form điều chỉnh cần mẫu TT78 và dữ liệu Unicode.");
+  const issues = adjustmentIssues(invoice, vatMode, options);
+  if (issues.length) throw new Error(issues[0].message);
+  return buildAdjustmentBody(invoice, vatMode, options);
+}
+
 const actionPreparers = {
   "import-and-issue": prepareIssue,
   "replace-invoice": prepareReplacement,
+  "adjust-invoice": prepareAdjustment,
 } satisfies Partial<Record<keyof typeof SOFTDREAMS_APIS, (input: Record<string, unknown>) => Record<string, unknown>>>;
 type Action = keyof typeof actionPreparers;
 

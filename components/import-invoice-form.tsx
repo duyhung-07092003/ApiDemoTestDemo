@@ -25,7 +25,7 @@ export function ImportInvoiceForm({ value, onChange, issues, explanation, onClos
   value: InvoiceInput; onChange: (value: InvoiceInput) => void; issues: Issue[];
   explanation: XmlSelection | null; onCloseExplanation: () => void;
   mode: "single" | "multi";
-  warnings?: Issue[]; rootTag?: "Invoice" | "ReplaceInv";
+  warnings?: Issue[]; rootTag?: "Invoice" | "ReplaceInv" | "AdjustInv";
 }) {
   const [requiredOnly, setRequiredOnly] = useState(false);
   const [customPayment, setCustomPayment] = useState(!PAYMENT_METHODS.includes(value.payment));
@@ -83,7 +83,7 @@ export function ImportInvoiceForm({ value, onChange, issues, explanation, onClos
   const input = (key: InvoiceTextKey, maxLength?: number) => <input value={value[key]} maxLength={maxLength} onChange={(event) => update(key, event.target.value)} />;
   return <div className="import-content-form">
     {selectedExplanation && <aside className="import-formula" role="status"><button type="button" className="subtle-button" aria-label="Đóng giải thích" onClick={onCloseExplanation}>×</button><strong>{selectedExplanation.field} · {selectedExplanation.where}</strong><p className="import-formula-expression">{selectedExplanation.formula}</p><p>Đang nhập: <b>{format(selectedExplanation.actual)}</b>{selectedExplanation.expected !== undefined && <> · Đối chiếu: <b>{format(selectedExplanation.expected)}</b></>}</p>{selectedExplanation.matches !== undefined && <p className={selectedExplanation.matches ? "formula-matches" : "formula-differs"}>{selectedExplanation.matches ? "Khớp công thức gợi ý" : "Lệch so với công thức gợi ý · kiểm tra lại chứng từ"}</p>}<p>{selectedExplanation.note}</p></aside>}
-    <div className="import-section-heading"><h3>{rootTag === "ReplaceInv" ? "Hóa đơn thay thế" : "Hóa đơn"} (<code>&lt;{rootTag}&gt;</code>)</h3></div>
+    <div className="import-section-heading"><h3>{rootTag === "ReplaceInv" ? "Hóa đơn thay thế" : rootTag === "AdjustInv" ? "Hóa đơn điều chỉnh" : "Hóa đơn"} (<code>&lt;{rootTag}&gt;</code>)</h3></div>
     {warnings.length > 0 && <aside className="vat-form-warnings" role="status"><strong>Cảnh báo đối chiếu · vẫn có thể gửi API</strong><ul>{warnings.map((warning, index) => <li key={index}>{warning.message}</li>)}</ul></aside>}
     {mode === "multi" && <label className="import-inline-check"><input type="checkbox" checked={value.sendDefaultVatRate} onChange={(event) => update("sendDefaultVatRate", event.target.checked)} />Gửi VATRate mặc định ở cấp hóa đơn (tùy chọn; dòng không Feature có thể kế thừa)</label>}
     <label className="import-inline-check"><input type="checkbox" checked={requiredOnly} onChange={(event) => setRequiredOnly(event.target.checked)} />Chỉ hiện các trường bắt buộc (ẩn ô tùy chọn cho gọn)</label>

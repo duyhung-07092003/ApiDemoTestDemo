@@ -1,0 +1,33 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs"), path = require("node:path"), vm = require("node:vm"), ts = require("typescript");
+const cache = new Map();
+function load(file) {
+  file = path.resolve(file);
+  if (cache.has(file)) return cache.get(file);
+  const module = { exports: {} }; cache.set(file, module.exports);
+  const code = ts.transpileModule(fs.readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const localRequire = name => load(name.startsWith("@/") ? name.slice(2) + ".ts" : path.resolve(path.dirname(file), name + ".ts"));
+  vm.runInNewContext(code, { module, exports: module.exports, require: localRequire, structuredClone });
+  return module.exports;
+}
+const { initialInvoice } = load("lib/softdreams/invoice.ts");
+const { initialReplacement } = load("lib/softdreams/replacement-invoice.ts");
+const { buildAdjustmentBody, adjustmentIssues } = load("lib/softdreams/adjustment-invoice.ts");
+const invoice = { ...structuredClone(initialInvoice), date: "2026-12-03", ikey: "AUTO_ADJ_0001", pattern: "1C26TAA" };
+const options = { ...structuredClone(initialReplacement), originalIkey: "AUTO_ORIG_0001" };
+assert.equal(adjustmentIssues(invoice, "single", options).length, 0);
+let body = buildAdjustmentBody(invoice, "single", options);
+assert.equal(body.Ikey, "AUTO_ORIG_0001");
+assert.match(body.XmlData, /^<AdjustInv>/); assert.match(body.XmlData, /<Type>2<\/Type>/);
+assert.match(body.XmlData, /<Ikey>AUTO_ADJ_0001<\/Ikey>/);
+assert.ok(!Object.hasOwn(body, "OriginalIkey")); assert.ok(!Object.hasOwn(body, "AdjustReason"));
+invoice.amountOverride = "-100";
+assert.match(buildAdjustmentBody(invoice, "single", options).XmlData, /<Type>3<\/Type>/);
+invoice.amountOverride = "0";
+assert.match(buildAdjustmentBody(invoice, "single", options).XmlData, /<Type>4<\/Type>/);
+options.external = true;
+options.related = { pattern: "01GTKT0/001", serial: "AA/26E", no: "123", date: "2026-12-01", type: "3" };
+body = buildAdjustmentBody(invoice, "single", options);
+assert.equal(body.RelatedInvoice.No, 123); assert.equal(body.RelatedInvoice.ArisingDate, "01/12/2026");
+assert.ok(!Object.hasOwn(body, "Ikey"));
+console.log("PASS: AdjustInv root, original invoice reference, Type 2/3/4, and no legacy JSON fields. No network or signing.");

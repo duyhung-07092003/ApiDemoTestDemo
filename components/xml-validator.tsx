@@ -18,7 +18,8 @@ export function XmlValidator({ currentXml, currentRequest, currentContext }: { c
   const errors = report?.issues.filter((issue) => issue.level === "error").length ?? 0;
   const warnings = report?.issues.filter((issue) => issue.level === "warning").length ?? 0;
   const change = (value: string) => { setSource(value); setReport(null); setCopyError(""); setCopied(false); };
-  const replacement = options.api === "replace-invoice";
+  const corrective = options.api === "replace-invoice" || options.api === "adjust-invoice";
+  const correctiveRoot = options.api === "adjust-invoice" ? "AdjustInv" : "ReplaceInv";
   useEffect(() => {
     if (!source.trim()) { setOptions(previous => ({ ...previous, ...currentContext })); setReport(null); }
   }, [currentContext.api]);
@@ -27,26 +28,26 @@ export function XmlValidator({ currentXml, currentRequest, currentContext }: { c
     <section className="response-card xml-validator" id="xml-validator" aria-labelledby="xml-validator-heading">
       <h3 className="xml-validator-summary" id="xml-validator-heading">
         <span className="xml-validator-icon"><ClipboardCheck size={20} /></span>
-        <span>Kiểm tra dữ liệu hóa đơn<small>{options.api === "invoice" ? "importInvoice" : options.api === "replace-invoice" ? "replaceInvoice" : options.api === "import-and-issue" ? "importAndIssueInvoice" : options.api} · {options.profile === "receipt" ? "Receipt" : options.vatMode === "multi" ? "TT78 nhiều thuế" : "TT78 một thuế"} · XML Validator</small></span>
+        <span>Kiểm tra dữ liệu hóa đơn<small>{options.api === "invoice" ? "importInvoice" : options.api === "replace-invoice" ? "replaceInvoice" : options.api === "adjust-invoice" ? "adjustInvoice" : options.api === "import-and-issue" ? "importAndIssueInvoice" : options.api} · {options.profile === "receipt" ? "Receipt" : options.vatMode === "multi" ? "TT78 nhiều thuế" : "TT78 một thuế"} · XML Validator</small></span>
         <span className="xml-validator-badge">Kiểm tra tại máy</span>
       </h3>
       <div className="xml-validator-content">
         <div className="form-grid">
-          <label className="field"><span>API cần kiểm tra</span><StyledSelect value={options.api ?? "invoice"} onChange={(api) => configure({ api, ...(["replace-invoice", "import-and-issue"].includes(api) ? { profile: "tt78" } : {}) })} options={Object.entries(SOFTDREAMS_APIS).map(([value, api]) => ({ value, label: api.path }))} /></label>
-          <label className="field"><span>Loại form / mẫu hóa đơn</span><StyledSelect disabled={replacement || options.api === "import-and-issue"} value={options.profile ?? "tt78"} onChange={(profile) => configure({ profile, ...(profile === "receipt" ? { specialInvoice: "0", specialGoods: false } : {}) })} options={[{ value: "tt78", label: "TT78 · GTGT / bán hàng" }, { value: "receipt", label: "Biên lai · Receipt" }, { value: "legacy", label: "Mẫu cũ · chưa hỗ trợ" }, { value: "pit", label: "Chứng từ TNCN · chưa hỗ trợ" }]} /></label>
+          <label className="field"><span>API cần kiểm tra</span><StyledSelect value={options.api ?? "invoice"} onChange={(api) => configure({ api, ...(["replace-invoice", "adjust-invoice", "import-and-issue"].includes(api) ? { profile: "tt78" } : {}) })} options={Object.entries(SOFTDREAMS_APIS).map(([value, api]) => ({ value, label: api.path }))} /></label>
+          <label className="field"><span>Loại form / mẫu hóa đơn</span><StyledSelect disabled={corrective || options.api === "import-and-issue"} value={options.profile ?? "tt78"} onChange={(profile) => configure({ profile, ...(profile === "receipt" ? { specialInvoice: "0", specialGoods: false } : {}) })} options={[{ value: "tt78", label: "TT78 · GTGT / bán hàng" }, { value: "receipt", label: "Biên lai · Receipt" }, { value: "legacy", label: "Mẫu cũ · chưa hỗ trợ" }, { value: "pit", label: "Chứng từ TNCN · chưa hỗ trợ" }]} /></label>
           <label className="field"><span>Kiểu thuế của form</span><StyledSelect value={options.vatMode ?? "single"} disabled={options.profile === "receipt"} onChange={(vatMode) => configure({ vatMode: vatMode as "single" | "multi" })} options={[{ value: "single", label: "Mẫu 1 · Một thuế suất" }, { value: "multi", label: "Mẫu nhiều thuế suất" }]} /></label>
           <label className="field"><span>Hàng hóa đặc trưng của dải</span><StyledSelect value={options.specialInvoice ?? "0"} disabled={options.profile === "receipt"} onChange={(specialInvoice) => configure({ specialInvoice, specialGoods: specialInvoice === "1" })} options={[{ value: "0", label: "Thông thường" }, { value: "1", label: "1 · Mua bán xe" }, { value: "2", label: "2 · Dịch vụ vận chuyển" }, { value: "3", label: "3 · Vận chuyển trên TMĐT" }]} /></label>
           <label className="field"><span>Pattern · kiểm tra năm / MTT</span><input value={options.pattern ?? ""} onChange={(event) => configure({ pattern: event.target.value })} /></label>
           <label className="field"><span>Serial · ký hiệu dải</span><input value={options.serial ?? ""} onChange={(event) => configure({ serial: event.target.value })} /></label>
-          {replacement && <label className="field"><span>OrigDate · Ngày hóa đơn gốc (đối chiếu thuế 8%)</span><DateInput value={options.originalDate ?? ""} onChange={event => configure({ originalDate: event.target.value })} /><small className="import-input-rule">Không gửi trong request. Dán RelatedInvoice thì ngày gốc trong JSON được ưu tiên.</small></label>}
+          {corrective && <label className="field"><span>OrigDate · Ngày hóa đơn gốc (đối chiếu thuế 8%)</span><DateInput value={options.originalDate ?? ""} onChange={event => configure({ originalDate: event.target.value })} /><small className="import-input-rule">Không gửi trong request. Dán RelatedInvoice thì ngày gốc trong JSON được ưu tiên.</small></label>}
         </div>
-        {replacement && <p className="xml-validator-note">replaceInvoice dùng một gốc &lt;ReplaceInv&gt;, không có &lt;Invoices&gt;/&lt;Inv&gt;. JSON Ikey là khóa hóa đơn gốc; XML Ikey là khóa hóa đơn mới. Dán toàn bộ request để kiểm cả Ikey/RelatedInvoice, cờ biên bản và Attachment. Đây chỉ là kiểm tra tại máy, không ký hay phát hành.</p>}
+        {corrective && <p className="xml-validator-note">{options.api === "adjust-invoice" ? "adjustInvoice" : "replaceInvoice"} dùng một gốc &lt;{correctiveRoot}&gt;, không có &lt;Invoices&gt;/&lt;Inv&gt;. JSON Ikey là khóa hóa đơn gốc; XML Ikey là khóa hóa đơn mới. {options.api === "adjust-invoice" && "Type 2/3/4 tương ứng tăng/giảm/điều chỉnh thông tin. "}Dán toàn bộ request để kiểm cả Ikey/RelatedInvoice, cờ biên bản và Attachment. Đây chỉ là kiểm tra tại máy, không ký hay phát hành.</p>}
         {options.api === "import-and-issue" && <p className="xml-validator-note">importAndIssueInvoice dùng &lt;Invoices&gt; giống importInvoice nhưng ký và phát hành ngay. Kiểm tra thêm InvNo, giới hạn gói và updateCus khi dán toàn bộ request. Đây chỉ là kiểm tra tại máy, không ký hay phát hành.</p>}
         <p className="xml-validator-note">Dán request JSON: Pattern/Serial trong request được ưu tiên. Chọn Một thuế hoặc Nhiều thuế để kiểm tra cách khai VATRate/VATAmount trên từng dòng. Quy tắc API dùng chung; điểm khác cách tích hợp nhưng API vẫn nhận sẽ được ghi là cảnh báo.</p>
         <p>Dán XML thuần hoặc cả request HTTP/JSON có trường XmlData để tìm thẻ thiếu, sai cấu trúc và chênh lệch số tiền. Chỉ kiểm tra trên trình duyệt.</p>
         <label htmlFor="xml-validation-source">XML hoặc request HTTP/JSON chứa XmlData</label>
         <textarea ref={editor} id="xml-validation-source" className="body-editor" spellCheck={false} value={source}
-          onChange={(event) => change(event.target.value)} placeholder={replacement ? "<ReplaceInv>\n  <Ikey>AUTO_REP_0001</Ikey>\n  ...\n</ReplaceInv>" : "<Invoices>\n  <Inv>\n    <Invoice>...</Invoice>\n  </Inv>\n</Invoices>"} />
+          onChange={(event) => change(event.target.value)} placeholder={corrective ? `<${correctiveRoot}>\n  <Ikey>AUTO_0001</Ikey>\n  ...\n</${correctiveRoot}>` : "<Invoices>\n  <Inv>\n    <Invoice>...</Invoice>\n  </Inv>\n</Invoices>"} />
         <div className="xml-validation-options">
           {([
             ["household", "Bên bán HKD/CNKD"],
@@ -67,9 +68,9 @@ export function XmlValidator({ currentXml, currentRequest, currentContext }: { c
         </div>
         <p className="xml-validator-note">Chọn đúng loại nghiệp vụ để kiểm tra các trường bắt buộc có điều kiện. Chưa kiểm tra Ikey đã tồn tại, tài khoản, ký hiệu hóa đơn, danh mục mã và các quy tắc riêng trên Softdreams.</p>
         {report && <div className="xml-validation-report" aria-live="polite">
-          {report.extractedFromRequest && <p className="xml-request-extracted">{replacement ? "Đã đọc XmlData, Pattern/Serial và thông tin hóa đơn gốc từ request thay thế." : "Đã đọc XmlData và Pattern/Serial từ request để kiểm tra."} Nội dung gốc được giữ lại trong ô nhập.</p>}
+          {report.extractedFromRequest && <p className="xml-request-extracted">{corrective ? `Đã đọc XmlData, Pattern/Serial và thông tin hóa đơn gốc từ request ${options.api === "adjust-invoice" ? "điều chỉnh" : "thay thế"}.` : "Đã đọc XmlData và Pattern/Serial từ request để kiểm tra."} Nội dung gốc được giữ lại trong ô nhập.</p>}
           <div className={"xml-validation-status " + (errors ? "has-errors" : warnings ? "has-warnings" : "passed")}>
-            <strong>{errors ? replacement ? "Cần sửa lỗi request/XML thay thế" : "Cần sửa lỗi XML" : warnings ? "Cần đối chiếu cảnh báo" : "Đạt các quy tắc đã kiểm tra"}</strong>
+            <strong>{errors ? corrective ? `Cần sửa lỗi request/XML ${options.api === "adjust-invoice" ? "điều chỉnh" : "thay thế"}` : "Cần sửa lỗi XML" : warnings ? "Cần đối chiếu cảnh báo" : "Đạt các quy tắc đã kiểm tra"}</strong>
             <span>{report.invoices} hóa đơn · {errors} lỗi · {warnings} cảnh báo</span>
           </div>
           {!report.issues.length && <p>Chưa phát hiện lỗi trong bộ quy tắc hiện tại. Kết quả này không thay thế việc kiểm tra nghiệp vụ của API.</p>}

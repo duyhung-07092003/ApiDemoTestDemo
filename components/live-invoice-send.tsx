@@ -6,7 +6,7 @@ import { ResponsePanel } from "./response-panel";
 
 type Result = { status: number; statusText: string; duration: number; size: number; headers: Record<string, string>; body: string; ok: boolean };
 
-export function LiveInvoiceSend({ action, payload, issueCount, label }: { action: "import-and-issue" | "replace-invoice"; payload: object; issueCount: number; label: string }) {
+export function LiveInvoiceSend({ action, payload, issueCount, label }: { action: "import-and-issue" | "replace-invoice" | "adjust-invoice"; payload: object; issueCount: number; label: string }) {
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);

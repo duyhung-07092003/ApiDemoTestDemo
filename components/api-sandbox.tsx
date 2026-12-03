@@ -48,7 +48,7 @@ import { recalculateMultiVatProduct, syncMultiVatInvoice } from "@/lib/softdream
 import { InvoiceIssuesPopup } from "./invoice-issues-popup";
 import { switchVatForm } from "@/lib/softdreams/vat-form";
 import { applyInvoiceRange } from "@/lib/softdreams/invoice-range";
-import { ReplacementSandbox, type ReplacementPreview } from "./replacement-sandbox";
+import { ReplacementSandbox, AdjustmentSandbox, type ReplacementPreview } from "./replacement-sandbox";
 import { ImportAndIssueSandbox, type IssuePreview } from "./import-and-issue-sandbox";
 import { SPECIAL_INVOICE_TYPES, filterStripsByStatus, stripDocumentType, stripYear, stripIsInUse, stripStatusLabel, stripKey, stripVatMode, templateVatMode, stripFormIssue, stripRangeCounts, type InvoiceStrip, type RegisteredTemplate } from "@/lib/softdreams/invoice-strips";
 
@@ -124,6 +124,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
   const [workspaceView, setWorkspaceView] = useState<"request" | "xml">("request");
   const [template, setTemplate] = useState<TemplateId>("invoice");
   const [replacementPreview, setReplacementPreview] = useState<ReplacementPreview | null>(null);
+  const [adjustmentPreview, setAdjustmentPreview] = useState<ReplacementPreview | null>(null);
   const [issuePreview, setIssuePreview] = useState<IssuePreview | null>(null);
   const [templateOpen, setTemplateOpen] = useState(false);
   const templateTriggerRef = useRef<HTMLButtonElement>(null);
@@ -132,7 +133,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
   const selectedTemplate =
     templates.find((item) => item.id === template) ?? templates[0];
   const apiPath = selectedTemplate.path;
-  const isInvoice = template === "invoice" || template === "adjust-invoice";
+  const isInvoice = template === "invoice";
   const [auth, setAuth] = useState<AuthType>("none");
   const [secret, setSecret] = useState("");
   const [showSecret, setShowSecret] = useState(false);
@@ -155,10 +156,6 @@ export function ApiSandbox({ domain }: { domain: string }) {
       });
     });
   }
-  const [adjustment, setAdjustment] = useState({
-    originalIkey: "inv-original-001",
-    reason: "Điều chỉnh thông tin hóa đơn",
-  });
   const [result, setResult] = useState<Result>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -258,20 +255,8 @@ export function ApiSandbox({ domain }: { domain: string }) {
   const body = useMemo(() => {
     if (template === "invoice")
       return JSON.stringify({ XmlData: xmlBody, ...(invoice.pattern.trim() ? { Pattern: invoice.pattern.trim().toUpperCase() } : {}), ...(invoice.serial.trim() ? { Serial: invoice.serial } : {}) }, null, 2);
-    if (template === "adjust-invoice")
-      return JSON.stringify(
-        {
-          OriginalIkey: adjustment.originalIkey,
-          AdjustReason: adjustment.reason,
-          XmlData: xmlBody,
-          Pattern: invoice.pattern || "",
-          Serial: invoice.serial || "",
-        },
-        null,
-        2,
-      );
     return "{}";
-  }, [template, xmlBody, adjustment, invoice.pattern, invoice.serial, invoice.convert]);
+  }, [template, xmlBody, invoice.pattern, invoice.serial, invoice.convert]);
   const requestPreview = useMemo(() => {
     const headers = method === "GET" ? [] : ["Content-Type: application/json"];
     if (template === "invoice") headers.push("Authentication: •••••••• (tự sinh trên server)");
@@ -332,7 +317,6 @@ export function ApiSandbox({ domain }: { domain: string }) {
     setCompanySimulation({ notValidate: false, skipVat8: false, from: "", to: "" });
     setSelectedInvoice(0);
     setFocusedXml(null);
-    setAdjustment({ originalIkey: "", reason: "" });
     setSecret("");
     setAuth("none");
     setApiKeyName("x-api-key");
@@ -813,7 +797,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
           <div className="section-top">
             <div><h2>Kiểm tra XML hóa đơn</h2><p>Dán XmlData và xem lỗi theo từng thẻ trước khi gửi API.</p></div>
           </div>
-          <XmlValidator currentXml={template === "replace-invoice" ? replacementPreview?.xml ?? "" : template === "import-and-issue" ? issuePreview?.xml ?? "" : xmlBody} currentRequest={template === "replace-invoice" ? replacementPreview?.request : template === "import-and-issue" ? issuePreview?.request : body} currentContext={{ api: template, originalDate: template === "replace-invoice" ? replacementPreview?.originalDate : undefined, profile: template === "replace-invoice" || template === "import-and-issue" ? "tt78" : invoice.profile, specialInvoice: template === "replace-invoice" ? replacementPreview?.specialInvoice : template === "import-and-issue" ? issuePreview?.specialInvoice : invoice.specialInvoice, pattern: template === "replace-invoice" ? replacementPreview?.pattern : template === "import-and-issue" ? issuePreview?.pattern : invoice.pattern, serial: template === "replace-invoice" ? replacementPreview?.serial : template === "import-and-issue" ? issuePreview?.serial : invoice.serial, vatMode: template === "replace-invoice" ? replacementPreview?.vatMode : template === "import-and-issue" ? issuePreview?.vatMode : invoiceMode }} />
+          <XmlValidator currentXml={template === "replace-invoice" ? replacementPreview?.xml ?? "" : template === "adjust-invoice" ? adjustmentPreview?.xml ?? "" : template === "import-and-issue" ? issuePreview?.xml ?? "" : xmlBody} currentRequest={template === "replace-invoice" ? replacementPreview?.request : template === "adjust-invoice" ? adjustmentPreview?.request : template === "import-and-issue" ? issuePreview?.request : body} currentContext={{ api: template, originalDate: template === "replace-invoice" ? replacementPreview?.originalDate : template === "adjust-invoice" ? adjustmentPreview?.originalDate : undefined, profile: template === "replace-invoice" || template === "adjust-invoice" || template === "import-and-issue" ? "tt78" : invoice.profile, specialInvoice: template === "replace-invoice" ? replacementPreview?.specialInvoice : template === "adjust-invoice" ? adjustmentPreview?.specialInvoice : template === "import-and-issue" ? issuePreview?.specialInvoice : invoice.specialInvoice, pattern: template === "replace-invoice" ? replacementPreview?.pattern : template === "adjust-invoice" ? adjustmentPreview?.pattern : template === "import-and-issue" ? issuePreview?.pattern : invoice.pattern, serial: template === "replace-invoice" ? replacementPreview?.serial : template === "adjust-invoice" ? adjustmentPreview?.serial : template === "import-and-issue" ? issuePreview?.serial : invoice.serial, vatMode: template === "replace-invoice" ? replacementPreview?.vatMode : template === "adjust-invoice" ? adjustmentPreview?.vatMode : template === "import-and-issue" ? issuePreview?.vatMode : invoiceMode }} />
         </div>
         <div id="request-workspace-panel-request" role="tabpanel" aria-labelledby="request-workspace-tab-request" className="content" hidden={workspaceView !== "request"}>
           {/* ── Template picker ── */}
@@ -920,7 +904,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
           </section>
 
           {/* Full-width setup above the input and request columns. */}
-          {template === "replace-invoice" ? <ReplacementSandbox domain={domain} onPreview={setReplacementPreview} /> : template === "import-and-issue" ? <ImportAndIssueSandbox domain={domain} onPreview={setIssuePreview} strips={invoiceStrips} registeredTemplates={registeredTemplates} stripsLoading={stripsLoading} stripsError={stripsError} /> : <div className="builder-layout-v2 builder-split">
+          {template === "replace-invoice" ? <ReplacementSandbox domain={domain} onPreview={setReplacementPreview} /> : template === "adjust-invoice" ? <AdjustmentSandbox domain={domain} onPreview={setAdjustmentPreview} /> : template === "import-and-issue" ? <ImportAndIssueSandbox domain={domain} onPreview={setIssuePreview} strips={invoiceStrips} registeredTemplates={registeredTemplates} stripsLoading={stripsLoading} stripsError={stripsError} /> : <div className="builder-layout-v2 builder-split">
 
             {template === "invoice" && <fieldset className="invoice-setup-panel" disabled={loading}>
                 <InvoiceSetupWizard
@@ -1080,32 +1064,6 @@ export function ApiSandbox({ domain }: { domain: string }) {
 
                   <div className="form-grid" style={{ marginTop: 16 }}>
                     <h3 className="form-section-label">Dải hóa đơn & khóa tích hợp</h3>
-                    {template === "adjust-invoice" && (
-                      <>
-                        <Field label="Ikey hóa đơn gốc" xmlTag={null} required>
-                          <input
-                            value={adjustment.originalIkey}
-                            onChange={(event) =>
-                              setAdjustment({
-                                ...adjustment,
-                                originalIkey: event.target.value,
-                              })
-                            }
-                          />
-                        </Field>
-                        <Field label="Lý do điều chỉnh" required>
-                          <input
-                            value={adjustment.reason}
-                            onChange={(event) =>
-                              setAdjustment({
-                                ...adjustment,
-                                reason: event.target.value,
-                              })
-                            }
-                          />
-                        </Field>
-                      </>
-                    )}
                     <Field validationField="pattern"
                       label="Pattern · Mẫu số / định danh dải"
                       help="Tự trim và viết hoa. Bỏ cả Pattern/Serial: API chọn dải khả dụng năm hiện tại; truyền một trường: API tìm theo trường đó."

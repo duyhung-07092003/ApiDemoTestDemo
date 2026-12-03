@@ -24,11 +24,15 @@ const xmlDate = (date: string) => date.split("-").reverse().join("/");
 const validDate = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
 
 export function buildReplacementXml(value: InvoiceInput, mode: InvoiceVatMode, options: ReplacementOptions) {
+  return buildCorrectiveXml(value, mode, options, "ReplaceInv");
+}
+
+export function buildCorrectiveXml(value: InvoiceInput, mode: InvoiceVatMode, options: ReplacementOptions, root: "ReplaceInv" | "AdjustInv", type?: 2 | 3 | 4) {
   // Reuse the invoice/product serializer, with the replacement XSD's single root.
   const invoice = buildHtmlInvoiceBatch([value], [mode]).split("    <Invoice>\n")[1].split("\n    </Invoice>")[0];
   const tag = (name: string, value: string) => value.trim() ? `  <${name}>${escape(value.trim())}</${name}>` : "";
   const extraFields = { Fkey: value.fkey, CusCode: value.customerCode, CusBankName: value.bankName, CusBankNo: value.bankNo, Email: value.email, EmailCC: value.emailCC, CusEmails: value.customerEmails, PassportNo: value.passportNo, BudgetaryRelationshipCode: value.budgetaryRelationshipCode, ComAddress: value.comAddress, Note: value.note, ProfileCode: value.profileCode, PayOrderOrgTaxCode: value.payOrderOrgTaxCode, PayOrderOrgName: value.payOrderOrgName, PayOrderOrgAddress: value.payOrderOrgAddress, Discount: value.discount, DiscountAmount: String(value.discountAmount), TaxFreeDeductions: value.taxFreeDeductions };
-  return ["<ReplaceInv>", ...invoice.split("\n").map(line => line.slice(4)), ...Object.entries(extraFields).map(([name, content]) => tag(name, content)), tag("AdjustReplaceReasonCode", options.reasonCode), tag("ProcessInvNote", options.note), tag("InvNo", options.invNo), "</ReplaceInv>"].filter(Boolean).join("\n");
+  return [`<${root}>`, ...invoice.split("\n").map(line => line.slice(4)), ...Object.entries(extraFields).map(([name, content]) => tag(name, content)), ...(type ? [`  <Type>${type}</Type>`] : []), tag("AdjustReplaceReasonCode", options.reasonCode), tag("ProcessInvNote", options.note), tag("InvNo", options.invNo), `</${root}>`].filter(Boolean).join("\n");
 }
 
 export function buildReplacementBody(value: InvoiceInput, mode: InvoiceVatMode, options: ReplacementOptions) {
