@@ -320,7 +320,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
     .filter((strip) => stripDocumentType(strip) === "invoice" && String(strip.specialInvoice ?? 0) === setupRangeType)
     .sort((a, b) => Number(stripIsInUse(b)) - Number(stripIsInUse(a)) || (stripYear(b.pattern) ?? 0) - (stripYear(a.pattern) ?? 0) || b.startDate.localeCompare(a.startDate)), [statusFilteredStrips, setupRangeType]);
   useEffect(() => {
-    if (template !== "invoice" || invoiceStrips.length) return;
+    if (!["invoice", "import-and-issue"].includes(template) || invoiceStrips.length) return;
     let cancelled = false;
     setStripsLoading(true);
     fetch("/api/invoice-strip/getStripsInfo", { method: "POST", cache: "no-store" })
@@ -335,7 +335,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
     return () => { cancelled = true; };
   }, [template, invoiceStrips.length]);
   useEffect(() => {
-    if (template !== "invoice" || registeredTemplates.length) return;
+    if (!["invoice", "import-and-issue"].includes(template) || registeredTemplates.length) return;
     fetch("/api/company/getRegister", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", cache: "no-store" })
       .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.message || "Không lấy được mẫu đã đăng ký."); return Array.isArray(data) ? data : data.data ?? data.result ?? []; })
       .then((data: RegisteredTemplate[]) => setRegisteredTemplates(data))
@@ -1067,7 +1067,7 @@ export function ApiSandbox({ domain }: { domain: string }) {
           </section>
 
           {/* Full-width setup above the input and request columns. */}
-          {template === "replace-invoice" ? <ReplacementSandbox domain={domain} onPreview={setReplacementPreview} /> : template === "import-and-issue" ? <ImportAndIssueSandbox domain={domain} onPreview={setIssuePreview} /> : <div className="builder-layout-v2 builder-split">
+          {template === "replace-invoice" ? <ReplacementSandbox domain={domain} onPreview={setReplacementPreview} /> : template === "import-and-issue" ? <ImportAndIssueSandbox domain={domain} onPreview={setIssuePreview} strips={invoiceStrips} registeredTemplates={registeredTemplates} stripsLoading={stripsLoading} stripsError={stripsError} /> : <div className="builder-layout-v2 builder-split">
 
             {template === "invoice" && <fieldset className="invoice-setup-panel" disabled={loading}>
                 <InvoiceSetupWizard

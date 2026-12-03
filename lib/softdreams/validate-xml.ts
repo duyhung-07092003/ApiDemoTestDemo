@@ -342,7 +342,7 @@ export function validateXmlData(source: string, options: XmlOptions): XmlReport 
   const parseError = document.querySelector("parsererror");
   if (parseError) return fail("XML sai cú pháp: " + (parseError.textContent || "").slice(0, 1000), "Sửa thẻ đóng/mở, ký tự & hoặc CDATA ở vị trí trình phân tích thông báo.");
   const report = validateXmlDocument(document, options);
-  if (options.api === "import-and-issue" && document.documentElement.tagName === "Invoices") report.issues.push({ level: "warning", path: "/Server", message: "Chưa xác minh HSM, ApprovalMode, quyền, trạng thái Ikey, dải và quy tắc ngày ký. Sandbox không gửi importAndIssueInvoice.", suggestion: "Chỉ phản hồi thật của máy chủ xác nhận được các điều kiện này." });
+  if (options.api === "import-and-issue" && document.documentElement.tagName === "Invoices") report.issues.push({ level: "warning", path: "/Server", message: "Bộ kiểm tra XML chưa xác minh HSM, ApprovalMode, quyền, trạng thái Ikey, dải và quy tắc ngày ký.", suggestion: "Chỉ phản hồi thật của máy chủ xác nhận được các điều kiện này." });
   if (options.api === "replace-invoice" && document.documentElement.tagName === "ReplaceInv") {
     const root = document.documentElement;
     const invNo = text(root, "InvNo"), newIkey = text(root, "Ikey") || text(root, "key");
@@ -362,7 +362,7 @@ export function validateXmlData(source: string, options: XmlOptions): XmlReport 
       if (warning) report.issues.push({ level: "warning", path: context.external ? "/Request/RelatedInvoice/ArisingDate" : "/Context/OrigDate", message: warning, suggestion: "Nhập ngày hóa đơn gốc hoặc dán JSON có RelatedInvoice; CheckVAT8/SkipVat8 thực tế vẫn do máy chủ xác minh." });
     }
     if (context.originalDate && !context.external && (!/^\d{4}-\d{2}-\d{2}$/.test(context.originalDate) || !Number.isFinite(Date.parse(context.originalDate)) || new Date(context.originalDate).toISOString().slice(0, 10) !== context.originalDate)) report.issues.push({ level: "error", path: "/Context/OrigDate", message: "Ngày hóa đơn gốc không hợp lệ.", suggestion: "Chọn ngày hợp lệ; OrigDate chỉ dùng đối chiếu tại sandbox, không gửi trong body." });
-    report.issues.push({ level: "warning", path: "/Server", message: "Chưa xác minh HSM, quyền, ApprovalMode, chứng thư, dải, trạng thái gốc/CQT và cấu hình ngày ký. Sandbox không gửi replaceInvoice.", suggestion: "Chỉ response thật từ máy chủ xác nhận được các điều kiện này." });
+    report.issues.push({ level: "warning", path: "/Server", message: "Bộ kiểm tra XML chưa xác minh HSM, quyền, ApprovalMode, chứng thư, dải, trạng thái gốc/CQT và cấu hình ngày ký.", suggestion: "Chỉ response thật từ máy chủ xác nhận được các điều kiện này." });
   }
   return { ...report, normalizedXml: input, extractedFromRequest };
 }

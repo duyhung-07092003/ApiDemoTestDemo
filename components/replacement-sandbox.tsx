@@ -12,6 +12,7 @@ import { InvoiceDocumentPreview } from "./invoice-document-preview";
 import { HighlightedJson } from "./response-panel";
 import { StyledSelect } from "./styled-select";
 import { DateInput } from "./date-input";
+import { LiveInvoiceSend } from "./live-invoice-send";
 
 const fieldId = (field: string) => `replacement-field-${encodeURIComponent(field)}`;
 export type ReplacementPreview = { xml: string; request: string; originalDate: string; pattern: string; serial: string; specialInvoice: string; vatMode: "single" | "multi" };
@@ -21,19 +22,13 @@ export function ReplacementSandbox({ domain, onPreview }: { domain: string; onPr
   const [mode, setMode] = useState<"single" | "multi">("single");
   const [tab, setTab] = useState("request");
   const [copyStatus, setCopyStatus] = useState("");
-  const [command, setCommand] = useState<"powershell" | "curl">("powershell");
   const update = <K extends keyof ReplacementOptions>(key: K, value: ReplacementOptions[K]) => setOptions(previous => ({ ...previous, [key]: value }));
   const body = useMemo(() => buildReplacementBody(invoice, mode, options), [invoice, mode, options]);
   useEffect(() => onPreview({ xml: body.XmlData, request: JSON.stringify(body, null, 2), originalDate: options.external ? options.related.date : options.originalDate, pattern: invoice.pattern, serial: invoice.serial, specialInvoice: invoice.specialInvoice, vatMode: mode }), [body, options.external, options.related.date, options.originalDate, invoice.pattern, invoice.serial, invoice.specialInvoice, mode, onPreview]);
   const issues = useMemo(() => replacementIssues(invoice, mode, options), [invoice, mode, options]);
   const warnings = useMemo(() => replacementWarnings(invoice, mode, options), [invoice, mode, options]);
   const endpoint = domain.replace(/\/+$/, "") + REPLACE_PATH;
-  const request = `POST ${endpoint}\nContent-Type: application/json\nAuthentication: <signature>:<nonce>:<timestamp>:<username>:<mat-khau>:<taxCode>\n\n${JSON.stringify(body, null, 2)}`;
-  const json = JSON.stringify(body, null, 2);
-  const encoded = typeof window !== "undefined" ? btoa(Array.from(new TextEncoder().encode(json), byte => String.fromCharCode(byte)).join("")) : "";
-  const powershell = `$timestamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds().ToString()\n$nonce = [guid]::NewGuid().ToString('N')\n$md5 = [Security.Cryptography.MD5]::Create()\ntry { $signature = [Convert]::ToBase64String($md5.ComputeHash([Text.Encoding]::UTF8.GetBytes('POST' + $timestamp + $nonce))) } finally { $md5.Dispose() }\n$authentication = "$($signature):$($nonce):$($timestamp):<username>:<mat-khau>:<taxCode>"\n$body = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encoded}'))\nInvoke-RestMethod -Method Post -Uri '${endpoint.replace(/'/g, "''")}' -ContentType 'application/json; charset=utf-8' -Headers @{ Authentication = $authentication } -Body ([Text.Encoding]::UTF8.GetBytes($body))`;
-  const shellQuote = (text: string) => "'" + text.replace(/'/g, "'\\''") + "'";
-  const curl = `timestamp=$(date +%s)\nnonce=$(openssl rand -hex 16)\nsignature=$(printf '%s' "POST$timestamp$nonce" | openssl dgst -md5 -binary | openssl base64 -A)\ncurl --request POST ${shellQuote(endpoint)} \\\n  --header 'Content-Type: application/json' \\\n  --header "Authentication: $signature:$nonce:$timestamp:<username>:<mat-khau>:<taxCode>" \\\n  --data-raw ${shellQuote(json)}`;
+  const request = `POST ${endpoint}\nContent-Type: application/json\nAuthentication: •••••••• (tự sinh trên server)\n\n${JSON.stringify(body, null, 2)}`;
   const copy = async (text: string) => {
     try {
       if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
@@ -84,13 +79,14 @@ export function ReplacementSandbox({ domain, onPreview }: { domain: string; onPr
       </section>
       <section className="right-column">
         <section className="response-card request-preview-card">
-          <div className="replacement-warning" role="note">API ký số thật, không hoàn tác. Sandbox không gửi.</div>
+          <div className="replacement-warning" role="note">API ký số và thay thế thật. Kiểm tra request trước khi gửi.</div>
           <div className="result-tabs" role="tablist" aria-label="Thay thế hóa đơn">{[["request", "Request đầy đủ"], ["xml", "XmlData"], ["preview", "Hóa đơn xem trước"], ["sample", "Phản hồi mẫu"]].map(([id, label]) => <button type="button" role="tab" key={id} aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}<button type="button" className="copy-button" onClick={() => copy(tab === "xml" ? body.XmlData : tab === "sample" ? JSON.stringify(replacementSample(invoice, options), null, 2) : request)}><Copy size={14} />Sao chép</button></div>
           {tab === "preview" ? <InvoiceDocumentPreview value={invoice} mode={mode} index={0} replacement /> : <pre className="request-preview"><HighlightedJson text={tab === "xml" ? body.XmlData : tab === "sample" ? JSON.stringify(replacementSample(invoice, options), null, 2) : request} /></pre>}
           {tab === "sample" && <div className="replacement-notes"><p>Phản hồi tĩnh minh họa, chưa gửi API. KeyDocumentStatus dùng giá trị thật do server trả, chưa suy ý nghĩa số 0/1.</p><ul><li>400: thiếu Ikey/RelatedInvoice, thiếu HSM, mã lý do sai hoặc chứng thư lỗi.</li><li>403: ApprovalMode đang bật.</li><li>404: không tìm thấy hóa đơn gốc.</li><li>409: trạng thái gốc/CQT, Ikey mới hoặc quy tắc ngày không hợp lệ.</li><li>406: năm tạo lập khác năm trên Pattern.</li><li>412: gửi InvNo nhưng chưa bật InsertToStrip.</li><li>500: lỗi bất ngờ phía máy chủ.</li></ul></div>}
+          {copyStatus && <p role="status" className="live-copy-status">{copyStatus}</p>}
         </section>
         <section className="response-card replacement-notes"><h3>Kiểm tra request</h3><p>Hóa đơn gốc phải đã được ký và được cơ quan thuế chấp nhận thì mới thay thế được.</p>{issues.length ? <ul>{issues.map((issue, index) => <li key={index}><button type="button" className="replacement-issue" onClick={() => focusIssue(issue.field)}>{issue.message}</button></li>)}</ul> : <p>Chưa phát hiện lỗi trong phần dữ liệu kiểm tra tại form.</p>}{warnings.length > 0 && <ul>{warnings.map((warning, index) => <li key={index}>{warning.message}</li>)}</ul>}<p>Chưa xác minh quyền, HSM, ApprovalMode, chứng thư, dải, trạng thái gốc/CQT hoặc cấu hình ngày ký trên máy chủ.</p></section>
-        <section className="response-card replacement-notes"><h3>Gửi thử lên test 7802</h3><button type="button" className="send-button" disabled>Gửi lên 7802</button><p>API thay thế và phát hành ký số thật, hóa đơn đã phát hành không xóa được; hóa đơn gốc đổi sang “bị thay thế” ngay. Sandbox không gửi API này, hãy dùng lệnh sao chép bên dưới.</p><StyledSelect value={command} onChange={next => setCommand(next as "powershell" | "curl")} options={[{ value: "powershell", label: "PowerShell" }, { value: "curl", label: "curl · Bash" }]} /><pre className="request-preview">{command === "powershell" ? powershell : curl}</pre><button type="button" className="subtle-button" onClick={() => copy(command === "powershell" ? powershell : curl)}>Sao chép lệnh gọi</button><p>Chỉ chạy lệnh này trên công ty test với hóa đơn gốc tạo riêng để thử; Ikey mới và tên hàng bắt đầu bằng AUTO_.</p><p role="status">{copyStatus}</p></section>
+        <LiveInvoiceSend action="replace-invoice" payload={{ invoice, mode, options }} issueCount={issues.length} label="Gửi và thay thế hóa đơn" />
       </section>
     </div>
   </section>;

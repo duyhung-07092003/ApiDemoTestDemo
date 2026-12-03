@@ -13,7 +13,7 @@ Nguồn: nghiệp vụ người dùng cung cấp ngày 02/12/2026; đối chiế
 
 ## Gửi thật
 
-Nút gửi 7802 bị khóa theo yêu cầu nghiệp vụ. Luồng gửi chung cũng bỏ qua `replace-invoice`. Không bổ sung route proxy phát hành. Lệnh PowerShell/curl chỉ được dựng để người dùng sao chép; không chạy trong kiểm thử. Username, mật khẩu và taxCode là placeholder, không đọc/hiển thị credential từ env.
+Nút gửi thật gọi `/api/invoice-actions` sau khi các trường ở form hợp lệ. Route chỉ nhận hai nghiệp vụ ký số đã khai báo, kiểm lại request và tạo Authentication trên server từ env. Giao diện không hiển thị username/mật khẩu. Thao tác thay thế có hiệu lực thật khi người dùng bấm nút gửi.
 
 ## Kiểm thử
 
@@ -21,6 +21,6 @@ Nút gửi 7802 bị khóa theo yêu cầu nghiệp vụ. Luồng gửi chung c�
 
 Tab Kiểm tra XML có ô OrigDate, placeholder ReplaceInv và nút lấy cả JSON request cùng cấu hình từ form. JSON được kiểm khóa gốc/mới, RelatedInvoice và kiểu tham số; ngày RelatedInvoice ưu tiên ngày đối chiếu nhập tay. Có InvNo mới đối chiếu thứ tự số/ngày với hóa đơn gốc. Thuế 8% kiểm theo ngày gốc, không theo ngày thay thế. DeleteIkey không có CreateDocument được nhắc là không có tác dụng. Với XML thuần, các tham số JSON chưa biết được ghi rõ trong cảnh báo phạm vi.
 
-Đã kiểm trên trình duyệt các ca JSON hợp lệ, thiếu Ikey gốc, RelatedInvoice có số/ngày lớn hơn hóa đơn thay thế, ngày gốc ngoài snapshot VAT8, DeleteIkey bị bỏ qua và XML thuần. Không có request tới endpoint ký số trong các phép thử.
+Đã kiểm trên trình duyệt các ca JSON hợp lệ, thiếu Ikey gốc, RelatedInvoice có số/ngày lớn hơn hóa đơn thay thế, ngày gốc ngoài snapshot VAT8, DeleteIkey bị bỏ qua và XML thuần. Test route mới dùng upstream giả lập; không phát hành hóa đơn thật trong kiểm thử.
 
 Phản hồi mẫu là dữ liệu tĩnh có nhãn rõ ràng; không gán ý nghĩa số 0/1 cho KeyDocumentStatus khi tài liệu chưa xác nhận. HashAlgorithmType và kiểu Attachment chi tiết chưa rõ nên không tự đặt giá trị. Mục 30 không được cung cấp đầy đủ: XML đã đối chiếu XSD/source thay vì giả định từ tài liệu tham chiếu.

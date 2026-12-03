@@ -12,6 +12,19 @@
 .replacement-warning { padding: 12px 14px; color: var(--ui-text); background: color-mix(in srgb, #fbbf24 13%, var(--ui-surface)); border-bottom: 1px solid color-mix(in srgb, #d97706 45%, var(--ui-line)); font-size: 13px; font-weight: 600; }
 .replacement-sandbox .invoice-batch-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
 .replacement-sandbox .invoice-batch-tabs button[aria-pressed="true"] { border-color: var(--ui-accent); color: var(--ui-accent); background: var(--ui-soft); }
+.replacement-sandbox > .invoice-setup-panel { margin-bottom: 14px; }
+.live-signing-panel { overflow: hidden; }
+.live-signing-panel .response-top { border-bottom: 1px solid var(--ui-line); }
+.live-signing-panel .card-title h2 { margin: 0; font-size: 16px; color: var(--ui-text); }
+.live-signing-panel .card-title p { margin: 5px 0 0; font-size: 12px; color: var(--ui-muted); }
+.live-signing-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; }
+.live-signing-controls > span { color: var(--ui-muted); font-size: 12px; }
+.live-signing-response { border-top: 1px solid var(--ui-line); }
+.live-signing-status { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 0 16px; color: var(--ui-muted); font-size: 12px; }
+.live-signing-status:not(:empty) { padding-block: 10px; border-bottom: 1px solid var(--ui-line); }
+.live-signing-status .success { color: #15803d; }
+.live-signing-status .failed { color: #dc2626; }
+.live-copy-status { margin: 8px 14px; font-size: 12px; color: var(--ui-muted); }
 .replacement-notes { padding: 14px; font-size: 13px; overflow-wrap: anywhere; }
 .replacement-notes h3 { font-size: 16px; margin: 0 0 8px; }
 .replacement-notes ul { padding-left: 18px; }
