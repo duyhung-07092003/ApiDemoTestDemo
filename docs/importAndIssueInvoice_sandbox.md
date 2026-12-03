@@ -7,6 +7,4 @@ Nguồn: tài liệu nghiệp vụ người dùng cung cấp ngày 02/12/2026. A
 - Kiểm tra XML nhận XML thuần, JSON hoặc request HTTP của cả endpoint chính và alias; kiểm `updateCus` là boolean, `InvNo` nguyên dương, cảnh báo trên 50 hóa đơn và lỗi trên 5000 hóa đơn. Các quy tắc chung của `importInvoice` vẫn áp dụng.
 - Nút gửi thật gọi `/api/invoice-actions`. Route giới hạn `import-and-issue` và `replace-invoice`, kiểm lại dữ liệu, tự tạo Authentication từ env ở server rồi chuyển request tới domain cấu hình. Response thật được hiện ngay dưới nút gửi. Không khẳng định trước trạng thái Ikey, quyền `Release_invInList`, HSM, `ApprovalMode`, cấu hình ngày ký, dải chờ ký hoặc chứng thư. Phản hồi mẫu trong tab riêng là dữ liệu tĩnh.
 
-Kiểm thử route dùng upstream giả lập, không gọi API ký số thật. Gửi thật chỉ xảy ra khi người dùng bấm nút gửi trên giao diện.
-
 Tài liệu `replaceInvoice` mới đã được đối chiếu với implementation hiện có: root `<ReplaceInv>`, Ikey gốc/mới, RelatedInvoice, mã lý do, OrigDate cho thuế 8%, InvNo/InsertToStrip, CreateDocument/DeleteIkey, Attachment và luồng Kiểm tra XML. API này dùng cùng route gửi thật khi người dùng bấm nút gửi.
