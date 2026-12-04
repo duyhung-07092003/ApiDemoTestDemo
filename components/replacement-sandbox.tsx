@@ -11,7 +11,6 @@ import {
   type ReplacementOptions,
 } from "@/lib/softdreams/replacement-invoice";
 import {
-  adjustmentType,
   buildAdjustmentBody,
   adjustmentIssues,
   adjustmentWarnings,
@@ -240,7 +239,7 @@ export function ReplacementSandbox({
         {
           InvNo: fieldId("invNo"),
           AdjustReplaceReasonCode: fieldId("reasonCode"),
-          Type: fieldId("type"),
+          Type: "invoice-field-adjustmentType",
         },
       ),
     );
@@ -427,25 +426,12 @@ export function ReplacementSandbox({
                 ]} />,
                 AVAILABLE_ADJUST_REPLACE_REASONS.find((reason) => reason.code === options.reasonCode)?.basis ?? "Chọn mã lý do theo nghiệp vụ; để trống chỉ khi server có cấu hình mặc định.",
               )}
-              {adjusting &&
-                field(
-                  "type",
-                  "Type · Loại điều chỉnh",
-                  <output>
-                    {adjustmentType(invoice) === 2
-                      ? "2 · Điều chỉnh tăng"
-                      : adjustmentType(invoice) === 3
-                        ? "3 · Điều chỉnh giảm"
-                        : "4 · Điều chỉnh thông tin"}
-                  </output>,
-                  "Tự xác định theo Amount của phần chênh lệch: dương / âm / bằng 0.",
-                )}
-              {field(
+              {/* {field(
                 "invNo",
                 "InvNo · Số hóa đơn chờ ký (tùy chọn)",
                 input("invNo"),
                 "Chỉ dùng cho dải chờ ký của công ty bật InsertToStrip; không thì máy chủ trả 412.",
-              )}
+              )} */}
               {!adjusting && !setup &&
                 field(
                   "mode",

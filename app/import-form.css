@@ -2503,6 +2503,18 @@ textarea,
   font-weight: 400;
   line-height: 1.5;
 }
+.sandbox-shell .import-content-form .adjustment-type-value {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  color: var(--ui-text);
+  background: var(--ui-input);
+  font-size: var(--ui-text-sm);
+  line-height: 1.4;
+}
 .sandbox-shell .form-panel .form-grid {
   align-items: start;
   gap: 14px 18px;

@@ -14,16 +14,16 @@ type Props = {
   registeredTemplate?: RegisteredTemplate; templateDetail?: RegisteredTemplate | null;
   loading: boolean; templateLoading: boolean; error: string;
   mode: "single" | "multi"; complete: boolean;
-  showVatMode?: boolean; continueLabel?: string;
+  showVatMode?: boolean; showContinue?: boolean; continueLabel?: string;
   onRangeTypeChange: (value: string) => void; onStripChange: (value: string) => void;
-  onModeChange: (value: "single" | "multi") => void; onContinue: () => void;
+  onModeChange: (value: "single" | "multi") => void; onContinue?: () => void;
 };
 const rangeLabels: Record<string, string> = {
   "0": "Dải thông thường", "1": "Dải đặc thù: mua bán xe", "2": "Dải đặc thù: dịch vụ vận chuyển",
   "3": "Dải đặc thù: vận chuyển trên nền tảng TMĐT", "4": "Dải đặc thù: hàng hóa phải đăng ký quyền sử dụng, quyền sở hữu",
 };
 
-export function InvoiceSetupWizard({ rangeType, strips, rangeCounts, registeredTemplates, tenant, showAllPatterns, onShowAllPatternsChange, selectedStripKey, selectedStrip, registeredTemplate, templateDetail, loading, templateLoading, error, mode, complete, showVatMode = true, continueLabel, onRangeTypeChange, onStripChange, onModeChange, onContinue }: Props) {
+export function InvoiceSetupWizard({ rangeType, strips, rangeCounts, registeredTemplates, tenant, showAllPatterns, onShowAllPatternsChange, selectedStripKey, selectedStrip, registeredTemplate, templateDetail, loading, templateLoading, error, mode, complete, showVatMode = true, showContinue = true, continueLabel, onRangeTypeChange, onStripChange, onModeChange, onContinue }: Props) {
   const [previewOpen, setPreviewOpen] = useState(false);
   useEffect(() => setPreviewOpen(false), [selectedStripKey]);
   const formIssue = selectedStrip ? stripFormIssue(selectedStrip) : null;
@@ -78,7 +78,7 @@ export function InvoiceSetupWizard({ rangeType, strips, rangeCounts, registeredT
         {formIssue && <p className="onboarding-note" role="status">{formIssue}</p>}
       </div>
     </section>}
-    <footer className="onboarding-continue"><button type="button" className="send-button" disabled={!rangeType || !selectedStrip || loading || !!formIssue} onClick={onContinue}>{continueLabel ?? (complete ? "Tiếp tục nhập hóa đơn" : "Tiếp tục: mở form nhập")}<ArrowRight size={17} /></button><p>{selectedStrip ? <>Đã chọn: <strong>{rangeLabels[rangeType]}</strong> · <strong>{selectedStrip.pattern}</strong>{showVatMode && <> · <strong>{mode === "single" ? "Mẫu 1 thuế suất" : "Mẫu Nhiều thuế suất"}</strong></>}.</> : showVatMode ? "Chọn loại dải, dải hóa đơn và mẫu thuế để tiếp tục." : "Chọn loại dải và Pattern để tiếp tục."}</p></footer>
+    {showContinue && <footer className="onboarding-continue"><button type="button" className="send-button" disabled={!rangeType || !selectedStrip || loading || !!formIssue} onClick={onContinue}>{continueLabel ?? (complete ? "Tiếp tục nhập hóa đơn" : "Tiếp tục: mở form nhập")}<ArrowRight size={17} /></button><p>{selectedStrip ? <>Đã chọn: <strong>{rangeLabels[rangeType]}</strong> · <strong>{selectedStrip.pattern}</strong>{showVatMode && <> · <strong>{mode === "single" ? "Mẫu 1 thuế suất" : "Mẫu Nhiều thuế suất"}</strong></>}.</> : showVatMode ? "Chọn loại dải, dải hóa đơn và mẫu thuế để tiếp tục." : "Chọn loại dải và Pattern để tiếp tục."}</p></footer>}
     {previewOpen && selectedStrip && templateDetail && <InvoiceTemplatePreview template={templateDetail} pattern={selectedStrip.pattern} onClose={() => setPreviewOpen(false)} />}
   </section>;
 }

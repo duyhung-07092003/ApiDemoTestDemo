@@ -82,7 +82,6 @@ export function CancelInvoiceSandbox({
   const [rangeType, setRangeType] = useState("");
   const [selectedStripKey, setSelectedStripKey] = useState("");
   const [showAllPatterns, setShowAllPatterns] = useState(false);
-  const [setupComplete, setSetupComplete] = useState(false);
   const [tab, setTab] = useState<"request" | "sample">("request");
   const [selectedField, setSelectedField] = useState<Field | null>(null);
   const [copyStatus, setCopyStatus] = useState("");
@@ -103,6 +102,7 @@ export function CancelInvoiceSandbox({
         (stripYear(b.pattern) ?? 0) - (stripYear(a.pattern) ?? 0) ||
         b.startDate.localeCompare(a.startDate),
     );
+  const setupComplete = !!selectedStrip && !stripsLoading && !stripsError && !stripFormIssue(selectedStrip) && filteredStrips.some((strip) => stripKey(strip) === selectedStripKey);
   const registeredTemplate =
     registeredTemplates.find(
       (item) =>
@@ -204,7 +204,6 @@ export function CancelInvoiceSandbox({
                 ...previous,
                 pattern: "",
               }));
-              setSetupComplete(false);
             }
           }}
           selectedStripKey={selectedStripKey}
@@ -216,12 +215,11 @@ export function CancelInvoiceSandbox({
           mode="single"
           complete={setupComplete}
           showVatMode={false}
-          continueLabel="Tiếp tục: mở form hủy"
+          showContinue={false}
           onRangeTypeChange={(next) => {
             setRangeType(next);
             setSelectedStripKey("");
             setInput((previous) => ({ ...previous, pattern: "" }));
-            setSetupComplete(false);
           }}
           onStripChange={(next) => {
             const strip = strips.find((item) => stripKey(item) === next);
@@ -231,19 +229,8 @@ export function CancelInvoiceSandbox({
               pattern: strip?.pattern ?? "",
             }));
             setSelectedField("pattern");
-            setSetupComplete(false);
           }}
           onModeChange={() => {}}
-          onContinue={() => {
-            if (!selectedStrip || !rangeType || stripFormIssue(selectedStrip))
-              return;
-            setSetupComplete(true);
-            requestAnimationFrame(() =>
-              document
-                .getElementById("cancel-invoice-editor")
-                ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-            );
-          }}
         />
       </fieldset>
       {setupComplete && (

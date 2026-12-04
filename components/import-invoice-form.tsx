@@ -46,6 +46,7 @@ import {
 import { htmlFormWarnings } from "@/lib/softdreams/html-invoice";
 import { requiresListAttachment } from "@/lib/softdreams/list-attachment";
 import { GROSS_XML_TAGS } from "@/lib/softdreams/invoice-gross";
+import { adjustmentType } from "@/lib/softdreams/adjustment-invoice";
 
 type Issue = { field: string; message: string };
 const PAYMENT_METHODS = [
@@ -1047,6 +1048,16 @@ export function ImportInvoiceForm({
                 : `Total + VATAmount = ${format(amountStatus.expected)} ${value.currency}${grossTags ? ` · ${grossTags[2]} lấy từ Amount` : ""}`}
             </small>
           </div>,
+        )}
+        {adjusting && field(
+          "adjustmentType",
+          "Type",
+          "Loại điều chỉnh",
+          true,
+          "Tự xác định từ Amount của phần chênh lệch: dương là tăng, âm là giảm, bằng 0 là điều chỉnh thông tin.",
+          <output className="adjustment-type-value" tabIndex={0}>
+            {adjustmentType(value) === 2 ? "2 · Điều chỉnh tăng" : adjustmentType(value) === 3 ? "3 · Điều chỉnh giảm" : "4 · Điều chỉnh thông tin"}
+          </output>,
         )}
         {(mode === "single" || value.sendDefaultVatRate) &&
           value.vatRate === -3 &&

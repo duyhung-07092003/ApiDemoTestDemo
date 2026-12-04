@@ -20,6 +20,8 @@ const { createInvoiceIkey } = load("lib/softdreams/invoice-batch.ts");
 const { InvoiceApiRequestPanel } = load("components/invoice-api-request-panel.tsx");
 const { CancelInvoiceSandbox } = load("components/cancel-invoice-sandbox.tsx");
 const { XmlValidator } = load("components/xml-validator.tsx");
+const { ImportInvoiceForm } = load("components/import-invoice-form.tsx");
+const { initialInvoice } = load("lib/softdreams/invoice.ts");
 const noop = () => {};
 const firstIkey = createInvoiceIkey(), secondIkey = createInvoiceIkey();
 assert.match(firstIkey, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
@@ -41,6 +43,13 @@ for (const api of ["invoice", "import-and-issue"]) {
 const cancel = render(CancelInvoiceSandbox, { domain: "https://test7802.softdreams.vn", strips: [], registeredTemplates: [], stripsLoading: false, stripsError: "" });
 assert.ok(!cancel.includes("API có thể xử lý theo 3 cách"));
 assert.ok(cancel.includes("Chọn loại dải hóa đơn"));
+assert.ok(!cancel.includes("Tiếp tục: mở form hủy"));
+assert.ok(!cancel.includes("onboarding-continue"));
+const adjustmentForm = render(ImportInvoiceForm, { value: initialInvoice, onChange: noop, issues: [], explanation: null, onCloseExplanation: noop, mode: "single", rootTag: "AdjustInv" });
+assert.ok(adjustmentForm.indexOf('id="invoice-field-amountOverride"') < adjustmentForm.indexOf('id="invoice-field-adjustmentType"'));
+assert.ok(adjustmentForm.indexOf('id="invoice-field-adjustmentType"') < adjustmentForm.indexOf('id="invoice-field-amountInWords"'));
+assert.ok(adjustmentForm.includes('data-xml-tag="Type"'));
+assert.ok(!render(ImportInvoiceForm, { value: initialInvoice, onChange: noop, issues: [], explanation: null, onCloseExplanation: noop, mode: "single", rootTag: "ReplaceInv" }).includes('id="invoice-field-adjustmentType"'));
 for (const [api, label] of [["invoice", "importInvoice"], ["import-and-issue", "importAndIssueInvoice"], ["replace-invoice", "replaceInvoice"], ["adjust-invoice", "adjustInvoice"]]) {
   const validator = render(XmlValidator, { currentXml: "<Invoices/>", currentContext: { api, profile: "tt78", vatMode: "single", specialInvoice: "0", pattern: "1C26TTS", serial: "" } });
   assert.ok(validator.includes(label), `${api}: API hiện hành`);
