@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { HighlightedJson } from "./response-panel";
-import { LiveInvoiceSend } from "./live-invoice-send";
+import { LiveInvoiceSend, LiveInvoiceSendAction } from "./live-invoice-send";
 import { focusFormElement } from "./request-xml-preview";
 import { InvoiceSetupWizard } from "./invoice-setup-wizard";
+import { RequestEndpoint } from "./invoice-api-request-panel";
 import {
   filterStripsByStatus,
   stripDocumentType,
@@ -315,11 +316,10 @@ export function CancelInvoiceSandbox({
                   <span className="step-number">02</span>
                   <div>
                     <h2>Request mẫu (chỉ xem)</h2>
-                    <p>
-                      Body được tạo từ form; Authentication được tạo trên server khi gửi.
-                    </p>
+                    <RequestEndpoint api="cancel-invoice" domain={domain} />
                   </div>
                 </div>
+                <LiveInvoiceSendAction />
               </div>
               <div
                 className="result-tabs"

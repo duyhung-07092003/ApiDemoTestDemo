@@ -44,7 +44,7 @@ export function invoiceFieldExplanation(value: InvoiceInput, selection: XmlSelec
   } else {
     if (field === "Total") { actual = totals.total; expected = totals.subtotal; formula = grossTags ? `${grossTags[0]} = Total cấp hóa đơn; Total gợi ý = tổng Total các dòng theo Feature` : "Gợi ý: Total = tổng Total các dòng theo Feature"; }
     else if (field === "VATAmount") { actual = totals.vat; expected = totals.calculatedVat; formula = grossTags ? `${grossTags[1]} = ${value.vatRate === 0 ? "0" : "VATAmount cấp hóa đơn"}; VATAmount gợi ý = tổng thuế các dòng theo Feature` : "Gợi ý: VATAmount = tổng tiền thuế các dòng theo Feature"; }
-    else if (field === "Amount") { actual = totals.amount; expected = totals.total + totals.vat; formula = grossTags ? `${grossTags[2]} = Amount cấp hóa đơn; Amount gợi ý = Total + VATAmount` : "Gợi ý: Amount = Total + VATAmount của hóa đơn"; }
+    else if (field === "Amount") { actual = totals.amount; expected = totals.total + totals.vat; formula = grossTags ? `${grossTags[2]} = Total + VATAmount; Amount cấp hóa đơn giữ số đã nhập` : "Gợi ý: Amount = Total + VATAmount của hóa đơn"; }
     else if (invoiceKeys[field]) actual = value[invoiceKeys[field]] as string | number;
     if (["Total", "VATAmount", "Amount"].includes(field)) note = "Feature 2 và 4 không cộng vào tổng; Feature 3 tính âm. Giá trị nhập riêng được ưu tiên; chênh lệch là cảnh báo đối chiếu, không tự kết luận API từ chối.";
   }

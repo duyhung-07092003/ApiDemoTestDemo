@@ -2,7 +2,7 @@
 
 import { InvoiceGrossSummary } from "./invoice-gross-summary";
 
-import { useState, type ReactNode } from "react";
+import { cloneElement, isValidElement, useState, type ReactNode } from "react";
 import {
   ChevronDown,
   CircleHelp,
@@ -24,7 +24,6 @@ import { SpecialExtraFields } from "./special-extra-fields";
 import { DateInput } from "./date-input";
 import { StyledSelect } from "./styled-select";
 import type { XmlSelection } from "@/lib/softdreams/xml-selection";
-import { invoiceFieldExplanation } from "@/lib/softdreams/invoice-field-explanation";
 import { IMPORT_FIELD_HELP } from "@/lib/softdreams/import-field-help";
 import { invoiceAmountStatus } from "@/lib/softdreams/invoice-amount-status";
 import {
@@ -78,7 +77,6 @@ export function ImportInvoiceForm({
   onChange,
   issues,
   explanation,
-  onCloseExplanation,
   mode,
   warnings: customWarnings,
   rootTag = "Invoice",
@@ -87,7 +85,6 @@ export function ImportInvoiceForm({
   onChange: (value: InvoiceInput) => void;
   issues: Issue[];
   explanation: XmlSelection | null;
-  onCloseExplanation: () => void;
   mode: "single" | "multi";
   warnings?: Issue[];
   rootTag?: "Invoice" | "ReplaceInv" | "AdjustInv";
@@ -135,9 +132,6 @@ export function ImportInvoiceForm({
     !!value.locationName ||
     !!value.locationAddress;
   const needsBuyerDetails = value.profile !== "receipt" && (!!value.tax || car);
-  const selectedExplanation = explanation
-    ? invoiceFieldExplanation(value, explanation, mode)
-    : null;
   const format = (next: string | number) =>
     typeof next === "number"
       ? Number.isFinite(next)
@@ -236,10 +230,6 @@ export function ImportInvoiceForm({
         ProdUnit: 50,
       } as Record<string, number>
     )[tag];
-    const raw =
-      index === undefined
-        ? Reflect.get(value, key)
-        : Reflect.get(value.products[index], key.split(".").pop() ?? "");
     const summary = max
       ? `Tối đa ${max} ký tự.`
       : help.split(/\.\s+/)[0].replace(/\.$/, "") + ".";
@@ -280,15 +270,9 @@ export function ImportInvoiceForm({
             </span>
           </span>
         </span>
-        {control}
-        <small className="import-input-rule">
-          <span>{summary}</span>
-          {max && typeof raw === "string" ? (
-            <span className="import-character-count">
-              {raw.length}/{max}
-            </span>
-          ) : null}
-        </small>
+        {isValidElement(control) && control.type === "input"
+          ? cloneElement(control, { placeholder: summary } as object)
+          : control}
         {messages.length > 0 && (
           <div className="field-validation-messages">
             {messages.map((message, i) => (
@@ -310,47 +294,6 @@ export function ImportInvoiceForm({
   );
   return (
     <div className="import-content-form">
-      {selectedExplanation && (
-        <aside className="import-formula" role="status">
-          <button
-            type="button"
-            className="subtle-button"
-            aria-label="Đóng giải thích"
-            onClick={onCloseExplanation}
-          >
-            ×
-          </button>
-          <strong>
-            {selectedExplanation.field} · {selectedExplanation.where}
-          </strong>
-          <p className="import-formula-expression">
-            {selectedExplanation.formula}
-          </p>
-          <p>
-            Đang nhập: <b>{format(selectedExplanation.actual)}</b>
-            {selectedExplanation.expected !== undefined && (
-              <>
-                {" "}
-                · Đối chiếu: <b>{format(selectedExplanation.expected)}</b>
-              </>
-            )}
-          </p>
-          {selectedExplanation.matches !== undefined && (
-            <p
-              className={
-                selectedExplanation.matches
-                  ? "formula-matches"
-                  : "formula-differs"
-              }
-            >
-              {selectedExplanation.matches
-                ? "Khớp công thức gợi ý"
-                : "Lệch so với công thức gợi ý · kiểm tra lại chứng từ"}
-            </p>
-          )}
-          <p>{selectedExplanation.note}</p>
-        </aside>
-      )}
       <div className="import-section-heading">
         <h3>
           {rootTag === "ReplaceInv"
@@ -1045,7 +988,7 @@ export function ImportInvoiceForm({
             <small>
               {amountStatus.expected === undefined
                 ? "Kiểm tra Total và VATAmount trước khi tính tổng."
-                : `Total + VATAmount = ${format(amountStatus.expected)} ${value.currency}${grossTags ? ` · ${grossTags[2]} lấy từ Amount` : ""}`}
+                : `${grossTags ? `${grossTags[2]} = ` : ""}Total + VATAmount = ${format(amountStatus.expected)} ${value.currency}`}
             </small>
           </div>,
         )}
@@ -1055,7 +998,7 @@ export function ImportInvoiceForm({
           "Loại điều chỉnh",
           true,
           "Tự xác định từ Amount của phần chênh lệch: dương là tăng, âm là giảm, bằng 0 là điều chỉnh thông tin.",
-          <output className="adjustment-type-value" tabIndex={0}>
+          <output className="adjustment-type-value" tabIndex={0} aria-label="Type · Loại điều chỉnh">
             {adjustmentType(value) === 2 ? "2 · Điều chỉnh tăng" : adjustmentType(value) === 3 ? "3 · Điều chỉnh giảm" : "4 · Điều chỉnh thông tin"}
           </output>,
         )}

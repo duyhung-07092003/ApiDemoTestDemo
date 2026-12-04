@@ -66,7 +66,7 @@ export function InvoiceSetupWizard({ rangeType, strips, rangeCounts, registeredT
         {rangeType && !loading && !error && !strips.length && <p className="onboarding-note" role="status">Chưa có dải phù hợp với loại dải này.</p>}
       </div>
     </section>
-    {showVatMode && <section className="invoice-onboarding-step">
+    {showVatMode && <section className="invoice-onboarding-step is-vat-mode">
       <span className="onboarding-step-number">4</span><div className="onboarding-step-body">
         <h3>Chọn mẫu hóa đơn</h3>
         <div className="onboarding-mode-options" role="group" aria-label="Chọn mẫu hóa đơn">

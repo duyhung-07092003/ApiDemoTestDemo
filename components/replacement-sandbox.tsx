@@ -473,10 +473,6 @@ export function ReplacementSandbox({
               warnings={warnings}
               rootTag={adjusting ? "AdjustInv" : "ReplaceInv"}
               explanation={explanation}
-              onCloseExplanation={() => {
-                setExplanation(null);
-                setFocusedXml(null);
-              }}
             />
           </section>
           <section className="right-column">

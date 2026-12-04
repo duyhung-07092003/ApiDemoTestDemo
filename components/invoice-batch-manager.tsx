@@ -1,20 +1,21 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Copy, Plus, Trash2 } from "lucide-react";
 import { MAX_INVOICES_PER_REQUEST } from "@/lib/softdreams/invoice-batch";
 import { StyledSelect, type StyledSelectOption } from "./styled-select";
 
 export type InvoiceListFilter = "all" | "errors" | "valid";
 
-export function InvoiceBatchManager({ count, selected, issueCounts, options, filter, onFilterChange, onSelect, onAdd, onRemove, disabled = false }: {
+export function InvoiceBatchManager({ count, selected, issueCounts, options, filter, onFilterChange, onSelect, onAdd, onRemove, disabled = false, headerActions }: {
   count: number; selected: number; issueCounts: number[]; options: StyledSelectOption[];
   filter: InvoiceListFilter; onFilterChange: (filter: InvoiceListFilter) => void;
-  onSelect: (index: number) => void; onAdd: (copy?: boolean) => void; onRemove: () => void; disabled?: boolean;
+  onSelect: (index: number) => void; onAdd: (copy?: boolean) => void; onRemove: () => void; disabled?: boolean; headerActions?: ReactNode;
 }) {
   const invalid = issueCounts.filter(count => count > 0).length;
   return <>
     <section className="invoice-batch-manager" aria-label="Danh sách hóa đơn trong gói">
-      <div className="invoice-batch-heading"><div><h3>Gói hóa đơn <span>{count}/{MAX_INVOICES_PER_REQUEST}</span></h3><p>Chọn một hóa đơn để nhập; dữ liệu được giữ khi chuyển hóa đơn.</p></div></div>
+      <div className="invoice-batch-heading"><div><h3>Gói hóa đơn <span>{count}/{MAX_INVOICES_PER_REQUEST}</span></h3><p>Chọn một hóa đơn để nhập; dữ liệu được giữ khi chuyển hóa đơn.</p></div>{headerActions}</div>
       <div className="invoice-batch-toolbar">
         <div className="invoice-batch-actions">
           <button type="button" className="subtle-button" disabled={disabled || count >= MAX_INVOICES_PER_REQUEST} onClick={() => onAdd()}><Plus size={14} />Thêm hóa đơn</button>

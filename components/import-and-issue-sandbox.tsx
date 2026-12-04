@@ -107,11 +107,10 @@ export function ImportAndIssueSandbox({ domain, onPreview, strips, registeredTem
     </fieldset>
     {setupComplete && <>
       <section id="import-issue-editor" className="form-panel" {...makeFormPanelProps(selected)}>
-        <div className="card-heading"><div className="editor-actions">
+        <InvoiceBatchManager count={invoices.length} selected={selected} issueCounts={issues.map(rows => rows.length)} options={invoiceListOptions} filter={invoiceListFilter} onFilterChange={changeInvoiceListFilter} onSelect={selectInvoice} onAdd={addInvoice} onRemove={removeInvoice} headerActions={<div className="editor-actions">
           <button type="button" className="subtle-button" onClick={() => changeInvoice({ ...applyInvoiceRange({ ...structuredClone(initialInvoice), amountOverride: String(calculateInvoice(initialInvoice).amount), ...Object.fromEntries(SHARED_INVOICE_FIELDS.map(key => [key, current[key]])), ikey: createInvoiceIkey() }, current.specialInvoice), issueInvNo: "" })}><WandSparkles size={14} />Điền mẫu</button>
           <button type="button" className="subtle-button clear-button" onClick={() => { const next = applyInvoiceRange(createEmptyInvoice(), current.specialInvoice); for (const key of SHARED_INVOICE_FIELDS) Reflect.set(next, key, current[key]); changeInvoice({ ...next, issueInvNo: "" }); setExplanation(null); setFocusedXml(null); }}><Trash2 size={14} />Xóa hết</button>
-        </div></div>
-        <InvoiceBatchManager count={invoices.length} selected={selected} issueCounts={issues.map(rows => rows.length)} options={invoiceListOptions} filter={invoiceListFilter} onFilterChange={changeInvoiceListFilter} onSelect={selectInvoice} onAdd={addInvoice} onRemove={removeInvoice} />
+        </div>} />
         {/* <details className="invoice-batch-config"><summary>Tham số phát hành</summary>
         <p>Tạo, cấp số và ký phát hành ngay. Chỉ dùng cho công ty ký server, không bật chế độ duyệt hóa đơn.</p>
         <h3>Tham số request</h3><div className="form-grid">
@@ -122,7 +121,7 @@ export function ImportAndIssueSandbox({ domain, onPreview, strips, registeredTem
         <label id="issue-field-InvNo" className="field" data-xml-tag="InvNo" data-xml-scope="invoice" data-invalid={issues[selected].some(item => item.field === "issueInvNo") || undefined}><span>InvNo · Số hóa đơn chờ ký (tùy chọn)</span><input value={current.issueInvNo} onChange={event => changeInvoice({ ...current, issueInvNo: event.target.value })} /><small className="import-input-rule">Chỉ dùng cho dải chờ ký của công ty bật InsertToStrip; nếu không máy chủ trả 412.</small>{issues[selected].filter(item => item.field === "issueInvNo").map((item, index) => <small className="field-validation-message" key={index}>{item.message}</small>)}</label>
         {current.pattern.trim().toUpperCase()[4] === "M" && <label id="issue-field-TaxAuthorityCode" className="field" data-xml-tag="TaxAuthorityCode" data-xml-scope="invoice"><span>TaxAuthorityCode · Mã cơ quan thuế máy tính tiền</span><input value={current.taxAuthorityCode} onChange={event => changeInvoice({ ...current, taxAuthorityCode: event.target.value })} /></label>}
         </details> */}
-        <ImportInvoiceForm key={selected} value={current} onChange={next => changeInvoice({ ...next, issueInvNo: current.issueInvNo })} mode={mode} issues={issues[selected]} warnings={issueWarnings([current], [mode]).filter(item => item.field !== "issueInvNo")} explanation={explanation?.invoiceIndex === selected ? explanation : null} onCloseExplanation={() => { setExplanation(null); setFocusedXml(null); }} />
+        <ImportInvoiceForm key={selected} value={current} onChange={next => changeInvoice({ ...next, issueInvNo: current.issueInvNo })} mode={mode} issues={issues[selected]} warnings={issueWarnings([current], [mode]).filter(item => item.field !== "issueInvNo")} explanation={explanation?.invoiceIndex === selected ? explanation : null} />
       </section>
       <section className="right-column">
         <LiveInvoiceSend action="import-and-issue" domain={domain} payload={{ invoices, modes, updateCus, ikeyEmail, convert }} issueCount={issues.reduce((total, rows) => total + rows.length, 0)} label={`Gửi và phát hành ${invoices.length} hóa đơn`}>
