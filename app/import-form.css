@@ -188,6 +188,15 @@
   background: #4c1d95;
 }
 
+/* Keep request highlights flush with the JSON text; outlines create stray bumps at token edges. */
+.sandbox-shell .request-preview .json-focus,
+.sandbox-shell .request-preview .corrective-request-field,
+.sandbox-shell .request-preview .corrective-request-field.request-field-selected {
+  border-radius: 0;
+  outline: 0;
+  box-shadow: none;
+}
+
 .sandbox-shell[data-theme] .request-preview .corrective-new-ikey {
   border-radius: 4px;
 }
