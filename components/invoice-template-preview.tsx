@@ -33,7 +33,7 @@ export function InvoiceTemplatePreview({ template, pattern, onClose, embedded = 
       if (!rendered.trim()) throw new Error("Không dựng được bản xem trước của mẫu này.");
       const output = parser.parseFromString(rendered, "text/html");
       const style = output.createElement("style");
-      style.textContent = ["html{color-scheme:light}body{margin:0;padding:20px;background:#fff}img{max-width:100%}", template.CssData, template.CssLogo, template.CssBackgr].filter(Boolean).join("\n");
+      style.textContent = ["html{color-scheme:light}body{margin:0;padding:14px;background:#fff;zoom:.86}img{max-width:100%}", template.CssData, template.CssLogo, template.CssBackgr].filter(Boolean).join("\n");
       (output.querySelector("head") ?? output.documentElement).appendChild(style);
       if (active) setHtml("<!doctype html>\n" + output.documentElement.outerHTML);
     })().catch((caught) => { if (active) setError(caught instanceof Error ? caught.message : "Không mở được bản xem trước."); });

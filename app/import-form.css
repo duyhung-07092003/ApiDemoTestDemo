@@ -1904,14 +1904,14 @@
   overflow: auto;
 }
 .invoice-document-preview {
-  margin: 18px;
-  padding: 24px;
+  margin: 12px;
+  padding: 16px;
   color: var(--ui-text);
   background: var(--ui-surface);
   border: 1px solid var(--ui-line);
   border-radius: 12px;
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.5;
 }
 .document-draft {
   color: var(--ui-accent);
@@ -1920,9 +1920,9 @@
   font-weight: 700;
 }
 .invoice-document-preview h3 {
-  margin: 12px 0 6px;
+  margin: 8px 0 4px;
   text-align: center;
-  font-size: 21px;
+  font-size: 18px;
 }
 .invoice-document-preview > p:first-of-type {
   text-align: center;
@@ -1932,7 +1932,7 @@
   display: grid;
   grid-template-columns: 130px minmax(0, 1fr);
   gap: 7px 12px;
-  margin: 18px 0;
+  margin: 12px 0;
 }
 .invoice-document-preview dt {
   color: var(--ui-muted);
@@ -1948,10 +1948,10 @@
   width: 100%;
   min-width: 440px;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 12px;
 }
 .invoice-document-preview :is(th, td) {
-  padding: 9px;
+  padding: 6px;
   border: 1px solid var(--ui-line);
   text-align: right;
 }
@@ -3130,7 +3130,7 @@ textarea,
 .invoice-live-template iframe {
   display: block;
   width: 100%;
-  height: 1150px;
+  height: 820px;
   border: 0;
   background: white;
 }
