@@ -2,6 +2,7 @@ import { buildHtmlInvoiceBatch, htmlInvoiceIssues, htmlFormWarnings, toHtmlVatIn
 import type { InvoiceIssue } from "./validate";
 import type { InvoiceInput } from "./invoice";
 import { vat8SnapshotWarning } from "./vat8-snapshot";
+import { ADJUST_REPLACE_REASON_CODES } from "./adjust-replace-reasons";
 
 export const RELATED_INVOICE_TYPES = [
   "Hóa đơn điện tử", "Hóa đơn có mã xác thực QĐ 1209/2660", "Hóa đơn NĐ 51/04", "Hóa đơn đặt in NĐ 123",
@@ -29,7 +30,7 @@ export function buildReplacementXml(value: InvoiceInput, mode: InvoiceVatMode, o
 
 export function buildCorrectiveXml(value: InvoiceInput, mode: InvoiceVatMode, options: ReplacementOptions, root: "ReplaceInv" | "AdjustInv", type?: 2 | 3 | 4) {
   // Reuse the invoice/product serializer, with the replacement XSD's single root.
-  const invoice = buildHtmlInvoiceBatch([value], [mode]).split("    <Invoice>\n")[1].split("\n    </Invoice>")[0];
+  const invoice = buildHtmlInvoiceBatch([{ ...value, storeCode: "", storeName: "" }], [mode]).split("    <Invoice>\n")[1].split("\n    </Invoice>")[0];
   const tag = (name: string, value: string) => value.trim() ? `  <${name}>${escape(value.trim())}</${name}>` : "";
   const extraFields = { Fkey: value.fkey, CusCode: value.customerCode, CusBankName: value.bankName, CusBankNo: value.bankNo, Email: value.email, EmailCC: value.emailCC, CusEmails: value.customerEmails, PassportNo: value.passportNo, BudgetaryRelationshipCode: value.budgetaryRelationshipCode, ComAddress: value.comAddress, Note: value.note, ProfileCode: value.profileCode, PayOrderOrgTaxCode: value.payOrderOrgTaxCode, PayOrderOrgName: value.payOrderOrgName, PayOrderOrgAddress: value.payOrderOrgAddress, Discount: value.discount, DiscountAmount: String(value.discountAmount), TaxFreeDeductions: value.taxFreeDeductions };
   return [`<${root}>`, ...invoice.split("\n").map(line => line.slice(4)), ...Object.entries(extraFields).map(([name, content]) => tag(name, content)), ...(type ? [`  <Type>${type}</Type>`] : []), tag("AdjustReplaceReasonCode", options.reasonCode), tag("ProcessInvNote", options.note), tag("InvNo", options.invNo), `</${root}>`].filter(Boolean).join("\n");
@@ -64,7 +65,7 @@ export function replacementParameterIssues(options: ReplacementOptions, newIkey 
   }
   if (options.originalDate && !validDate(options.originalDate)) add("originalDate", "Ngày gốc dùng đối chiếu thuế 8% không hợp lệ.");
   if (options.invNo && (!/^\+?\d+$/.test(options.invNo) || Number(options.invNo) <= 0 || !Number.isSafeInteger(Number(options.invNo)))) add("invNo", "InvNo phải là số nguyên dương.");
-  if (options.reasonCode && (!/^\d{1,2}$/.test(options.reasonCode) || ![0, 4, 13, 14].includes(Number(options.reasonCode)))) add("reasonCode", "Mã lý do không hợp lệ hoặc không tồn tại trong danh mục quy định của Cơ quan Thuế.");
+  if (options.reasonCode && options.reasonCode !== "0" && !ADJUST_REPLACE_REASON_CODES.has(options.reasonCode)) add("reasonCode", "Mã lý do không hợp lệ hoặc không tồn tại trong danh mục quy định của Cơ quan Thuế.");
   if (!options.external && options.originalIkey.trim() && newIkey.trim() === options.originalIkey.trim()) add("ikey", "Ikey hóa đơn mới phải khác Ikey hóa đơn gốc.");
   return issues;
 }
@@ -82,7 +83,7 @@ export function replacementDateIssues(date: string, options: ReplacementOptions)
 export function replacementIssues(value: InvoiceInput, mode: InvoiceVatMode, options: ReplacementOptions): InvoiceIssue[] {
   const issues = [...replacementParameterIssues(options, value.ikey), ...replacementDateIssues(value.date, options)];
   // Replacement uses its own business flow. Do not apply importInvoice's discount/list checks.
-  issues.push(...htmlInvoiceIssues(value, mode).filter(issue => !(issue.field === "products" && issue.message.startsWith("Chiết khấu vượt")) && issue.field !== "listAttachNum"));
+  issues.push(...htmlInvoiceIssues(value, mode).filter(issue => !(issue.field === "products" && issue.message.startsWith("Chiết khấu vượt"))));
   return issues;
 }
 

@@ -43,7 +43,7 @@ export const initialInvoice = {
   sendDefaultVatRate: false,
   amountInWordsEdited: false,
   discountAmount: 0,
-  amountInWords: "Một trăm mười nghìn đồng chẵn",
+  amountInWords: "Một trăm mười nghìn đồng",
   extra: "",
   identification: "",
   locationCode: "",
@@ -187,8 +187,8 @@ export function buildInvoiceEntry(data: typeof initialInvoice) {
     ...(data.exchangeRate ? [indent(3, tag("ExchangeRate", data.exchangeRate))] : []),
     ...([
       ["StoreCode", data.storeCode], ["StoreName", data.storeName],
-      ["ProvinceCode", data.provinceCode], ["ProvinceName", data.provinceName],
-      ["CommuneCode", data.communeCode], ["CommuneName", data.communeName],
+      ["ProvinceCode", data.specialInvoice !== "0" ? data.provinceCode : ""], ["ProvinceName", data.specialInvoice !== "0" ? data.provinceName : ""],
+      ["CommuneCode", data.specialInvoice !== "0" ? data.communeCode : ""], ["CommuneName", data.specialInvoice !== "0" ? data.communeName : ""],
     ] as const).filter(([, value]) => value).map(([key, value]) => indent(3, tag(key, value))),
     ...(data.listAttachNum ? [indent(3, tag("ListAttachNum", data.listAttachNum))] : []),
     ...(data.listAttachDate ? [indent(3, tag("ListAttachDate", fmtDate(data.listAttachDate)))] : []),
@@ -220,10 +220,10 @@ export function buildInvoiceEntry(data: typeof initialInvoice) {
 }
 
 
-export type InvoiceInput = typeof initialInvoice;
+export type InvoiceInput = typeof initialInvoice & { showExtraBuyer?: boolean; showBusinessLocation?: boolean };
 
 export function createEmptyInvoice(): InvoiceInput {
-  const empty = structuredClone(initialInvoice);
+  const empty: InvoiceInput = structuredClone(initialInvoice);
   for (const key of Object.keys(empty) as (keyof InvoiceInput)[]) {
     if (typeof empty[key] === "string") Reflect.set(empty, key, "");
   }

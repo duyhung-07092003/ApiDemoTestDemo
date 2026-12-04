@@ -1,0 +1,21 @@
+// `code` is the AdjustReplaceReasonCode sent in XML; `id` identifies the source row.
+export const ADJUST_REPLACE_REASONS = [
+  { id: 41, code: "1", title: "Điều chỉnh giá trị quyết toán dự án đầu tư khi có sự thay đổi về đơn giá, khối lượng; điều chỉnh giá bán theo quy định của pháp luật chuyên ngành", basis: "Điểm a.1 khoản 5 Điều 10 Thông tư 91", example: "" },
+  { id: 42, code: "2", title: "Điều chỉnh giá trị, khối lượng trên cơ sở kết luận của cơ quan nhà nước có thẩm quyền theo quy định của pháp luật có liên quan", basis: "Điểm a.2 khoản 5 Điều 10 Thông tư 91", example: "" },
+  { id: 43, code: "3", title: "Điều chỉnh giá bán buôn điện giữa Tập đoàn Điện lực Việt Nam với các Tổng công ty Điện lực và giữa các Tổng công ty Điện lực với các Công ty Điện lực", basis: "Điểm a.3 khoản 5 Điều 10 Thông tư 91", example: "" },
+  { id: 4, code: "4", title: "Điều chỉnh do chiết khấu thương mại", basis: "Điểm b, khoản 5 Điều 10 TT 91", example: "Giảm giá cho khách sau khi đã xuất hóa đơn (VD: khách mua nhiều được chiết khấu thêm)" },
+  { id: 5, code: "5", title: "Điều chỉnh do trả lại hàng hóa không phải là tài sản thuộc diện phải đăng ký quyền sử dụng, quyền sở hữu theo quy định của pháp luật và tài sản đã được đăng ký theo tên người mua", basis: "Điểm c.1, khoản 5 Điều 10 TT 91", example: "Khách trả lại hàng hóa thông thường (không phải xe, nhà đất...) chưa đăng ký sang tên" },
+  { id: 6, code: "6", title: "Thay thế do trả lại hàng hóa là tài sản thuộc diện phải đăng ký quyền sử dụng, quyền sở hữu theo quy định của pháp luật và tài sản đã được đăng ký theo tên người mua", basis: "Điểm c.2, khoản 5 Điều 10 TT 91", example: "Khách trả lại tài sản phải đăng ký quyền sở hữu (VD: ô tô, xe máy) và đã đứng tên người mua" },
+  { id: 7, code: "7", title: "Điều chỉnh do hoàn phí, giảm phí, giảm hoa hồng môi giới bảo hiểm và các khoản chi để giảm thu khác theo quy định của pháp luật kinh doanh bảo hiểm", basis: "Điểm c.3, khoản 5 Điều 10 TT 91", example: "Áp dụng cho lĩnh vực bảo hiểm — hoàn/giảm phí bảo hiểm, giảm hoa hồng môi giới bảo hiểm" },
+  { id: 8, code: "8", title: "Điều chỉnh do huỷ hoặc chấm dứt giao dịch và hủy một phần việc cung cấp dịch vụ khi thu tiền trước cho nhiều kỳ", basis: "Điểm c.4, khoản 5 Điều 10 TT 91", example: "Khách đã thu tiền trước nhiều kỳ dịch vụ nhưng sau đó hủy hợp đồng/hủy một phần dịch vụ" },
+  { id: 44, code: "9", title: "Điều chỉnh do hoàn phí của tổ chức tín dụng, tổ chức cung ứng dịch vụ thanh toán không dùng tiền mặt khi thực hiện hoạt động ngân hàng, cung ứng dịch vụ thanh toán không dùng tiền mặt đã lập hóa đơn thu phí dịch vụ", basis: "Điểm d khoản 5 Điều 10 Thông tư 91", example: "" },
+  { id: 45, code: "10", title: "Điều chỉnh đối với dịch vụ viễn thông mà khách hàng sử dụng thẻ trả trước dịch vụ viễn thông di động để thanh toán cho cước dịch vụ trả sau, nhắn tin ủng hộ từ thiện, các dịch vụ viễn thông khác được chấp nhận thanh toán bằng thẻ trả trước dịch vụ viễn thông di động theo quy định của pháp luật và khi bán thẻ cào, hoàn thành cung cấp dịch vụ doanh nghiệp viễn thông", basis: "Điểm đ khoản 5 Điều 10 Thông tư 91", example: "" },
+  { id: 11, code: "11", title: "Điều chỉnh do có sự thay đổi về giá trị bán khí thiên nhiên thực tế do phải quy đổi ra Việt Nam đồng khi thanh toán thực tế", basis: "Điểm e, khoản 5 Điều 10 TT 91", example: "Áp dụng riêng cho ngành khí thiên nhiên — giá bán thay đổi do quy đổi ngoại tệ sang VNĐ" },
+  { id: 46, code: "12", title: "Điều chỉnh đối với hóa đơn đổi, hoàn chứng từ vận chuyển hàng không.", basis: "Điểm d khoản 1 Điều 10 Thông tư 91", example: "" },
+  { id: 13, code: "13", title: "Điều chỉnh/thay thế cho hóa đơn đã lập sai", basis: "Điều 10 TT 91", example: "Hóa đơn gốc bị sai tên, MST, số tiền, đơn giá..." },
+  { id: 14, code: "14", title: "Thay thế hóa đơn điện tử đã lập sai là hóa đơn điện tử từ máy tính tiền", basis: "Điểm c khoản 1 Điều 10 Thông tư 91", example: "" },
+] as const;
+
+export const UNSUPPORTED_ADJUST_REPLACE_REASON_CODES = new Set(["1", "2", "3", "9", "10", "12"]);
+export const AVAILABLE_ADJUST_REPLACE_REASONS = ADJUST_REPLACE_REASONS.filter(reason => !UNSUPPORTED_ADJUST_REPLACE_REASON_CODES.has(reason.code));
+export const ADJUST_REPLACE_REASON_CODES = new Set<string>(AVAILABLE_ADJUST_REPLACE_REASONS.map(reason => reason.code));

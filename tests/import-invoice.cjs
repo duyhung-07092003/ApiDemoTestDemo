@@ -37,7 +37,7 @@ async function main() {
   ]);
   const fixtureInvoice = () => element("Invoice", [
     field("Ikey", "one"), field("PaymentMethod", "TM/CK"), field("ArisingDate", "19/11/2026"),
-    field("CusName", "Khách hàng"), field("CurrencyUnit", "VND"), field("AmountInWords", "Một trăm mười đồng chẵn"),
+    field("CusName", "Khách hàng"), field("CurrencyUnit", "VND"), field("AmountInWords", "Một trăm mười đồng"),
     element("Products", [product()]), field("VATRate", 10),
     field("Total", 100), field("VATAmount", 10), field("Amount", 110),
   ]);
@@ -50,6 +50,15 @@ async function main() {
     if (value !== undefined) node.children.push(field(tag, value));
   };
   const lineOf = invoice => invoice.children.find(child => child.tagName === "Products").children[0];
+  const firstMode = fixtureInvoice(), secondMode = fixtureInvoice();
+  setField(secondMode, "Ikey", "two");
+  setField(lineOf(firstMode), "Feature", undefined);
+  setField(lineOf(secondMode), "Feature", undefined);
+  setField(lineOf(firstMode), "VATRate", undefined);
+  setField(lineOf(secondMode), "VATRate", undefined);
+  const mixedModeReport = validateXmlDocument(fixtureDocument([firstMode, secondMode]), { ...noConditions, vatModes: ["single", "multi"] });
+  assert.ok(!mixedModeReport.issues.some(issue => issue.path.includes("Inv[1]/Invoice/Products/Product[1]/VATRate") && issue.message.includes("nhiều thuế")));
+  assert.ok(mixedModeReport.issues.some(issue => issue.path.includes("Inv[2]/Invoice/Products/Product[1]/VATRate") && issue.message.includes("nhiều thuế")));
   let sample = fixtureInvoice();
   setField(lineOf(sample), "No", "1.5");
   assert.ok(reportFor(sample).issues.some(issue => issue.path.endsWith("/No") && issue.level === "error"));
@@ -73,10 +82,18 @@ async function main() {
   assert.ok(reportFor(sample).issues.some(issue => issue.path.endsWith("/Extra") && issue.level === "error"));
   setField(lineOf(sample), "No", "1");
   assert.ok(!reportFor(sample).issues.some(issue => issue.path.endsWith("/Extra") && issue.level === "error"));
-  sample = fixtureInvoice(); setField(sample, "GrossKTPVDC", "0"); setField(sample, "VATAmountKTPVDC", "0"); setField(sample, "AmountKTPVDC", "0");
+  sample = fixtureInvoice(); setField(sample, "GrossKTPVDC", "0"); setField(sample, "VatAmountKTPVDC", "0"); setField(sample, "AmountKTPVDC", "0");
   assert.equal(reportFor(sample).issues.filter(issue => issue.level === "error").length, 0);
-  setField(sample, "VATAmountKTPVDC", "");
+  setField(sample, "VatAmountKTPVDC", "");
+  assert.ok(reportFor(sample).issues.some(issue => issue.path.endsWith("/VatAmountKTPVDC") && issue.level === "error"));
+  setField(sample, "VatAmountKTPVDC", undefined); setField(sample, "VATAmountKTPVDC", "0");
   assert.ok(reportFor(sample).issues.some(issue => issue.path.endsWith("/VATAmountKTPVDC") && issue.level === "error"));
+  sample = fixtureInvoice(); setField(sample, "GrossValue10", "100"); setField(sample, "VatAmount10", "10"); setField(sample, "Amount10", "110");
+  assert.equal(reportFor(sample).issues.filter(issue => issue.message.includes("Gross chưa đủ nhóm")).length, 2);
+  const { invoiceGrossFields } = load("lib/softdreams/invoice-gross.ts");
+  const { initialInvoice: grossFixture } = load("lib/softdreams/invoice.ts");
+  for (const [name, amount] of invoiceGrossFields(grossFixture, "single")) setField(sample, name, amount);
+  assert.ok(!reportFor(sample).issues.some(issue => issue.message.includes("Gross chưa đủ nhóm")));
   sample = fixtureInvoice(); setField(sample, "ArisingDate", "01/01/2027"); setField(lineOf(sample), "VATRate", "8");
   assert.ok(reportFor(sample, { pattern: "1C27TAA" }).issues.some(issue => issue.message.includes("CheckVAT8") && issue.level === "warning"));
   sample = fixtureInvoice();

@@ -8,7 +8,7 @@
 - XML kiểm No/InvNo nguyên, No trong 0–9999, lệ phí Name/Amount và kiểu số, VATAmount có thẻ nhưng rỗng, Extra không phải JSON khi No trống. StoreAddress được nhận nhưng không suy rằng server lưu trường này.
 - VATRate cấp hóa đơn được bỏ khi mỗi dòng đã có thuế riêng, ở cả hai lựa chọn mẫu. Có Feature không kế thừa VATRate; không Feature mới kế thừa. VATAmount bằng 0 cũng thuộc điều kiện tự tính khi không Feature, không VATRate riêng và thuế suất hóa đơn dương.
 - Đối chiếu tổng tiền theo Feature: bỏ 2/4, trừ 3, giữ dấu tiền của 1/5. Dòng không Feature lấy Total từ Amount khi Total trống/0; cộng theo nhóm thuế rồi làm tròn. Lệch tiền và số tiền viết bằng chữ chỉ là cảnh báo.
-- Bộ Gross đủ ba thẻ được kiểm kiểu số, thẻ rỗng gây lỗi. Thiếu một thẻ thì cảnh báo cả nhóm bị bỏ; khuyến nghị không gửi. Nhận đúng cách viết `VATAmountKTPVDC` và `VATAmountKTGTT`.
+- Bộ Gross được kiểm theo từng nhóm đầy đủ ở mục 6.2; thẻ rỗng gây lỗi. Thiếu thẻ thì server tự tính lại nhóm đó. XML dùng `VatAmountKTPVDC` và `VatAmountKTGTT`, khác tên trường C#/DB viết hoa `VATAmount`.
 - Bán xe kiểu cũ chỉ cần SKhung/SMay. Chỉ kiểu mới có LTSan/TTTSan/XXu mới bắt tám trường người mua; vẫn kiểm các trường bắt buộc theo XXu/TTTSan. Chuỗi trường tùy chọn dừng ở trường đầu tiên thiếu, theo đúng thứ tự nguồn. Extra có Pos hoặc khóa không thuộc hàng đặc trưng không bị từ chối chỉ vì khóa đó; khóa đặc trưng của loại dải khác vẫn bị từ chối.
 - Đổi dải giữ Feature 2/3/4; chỉ hàng thường/trống chuyển sang 5 khi chọn dải đặc thù.
 
@@ -262,7 +262,7 @@ Class `C78InvoiceVAT` / `Receipt` / `C78EPit` dùng `GrossValueXMLHandler` (`SDS
 | G. KTGTT | `GrossKTGTT, VatAmountKTGTT, AmountKTGTT` | lấy từ XML | tự tính |
 
 Lưu ý:
-- **Khuyến nghị: không gửi bộ Gross** – để hệ thống tự tính từ dòng SP.
+- **Sandbox gửi đủ nhóm Gross tương ứng** qua serializer dùng chung cho Import, ImportAndIssue, Replace và Adjust. Mẫu một thuế lấy `Total/VATAmount/Amount` cấp hóa đơn, riêng `VatAmount0 = 0`. Mẫu nhiều thuế theo `GrossValueXMLHandler`: cộng số tiền từng dòng theo thuế suất, trừ dòng chiết khấu, bỏ khuyến mại/ghi chú; giữ `Amount` từng dòng, không tính lại thành `Gross + VAT` và không cộng phí theo nhánh `isCalFee` của filler khác. Nhóm không phát sinh nhưng bắt buộc đi kèm được gửi bằng 0; nhóm 8%, CTTC, KTPVDC, KTGTT được gửi độc lập khi có phát sinh. Giữ tối đa 6 chữ số thập phân của bộ Gross gửi lên, không làm tròn thêm theo tiền tệ.
 - Khi gửi đủ nhóm, **không có check khớp** giữa Gross gửi lên và tổng các dòng.
 - Gửi đủ nhóm nhưng có thẻ **rỗng** (XSD cho phép) → `Convert.ToDecimal("")` → **500**.
 - Dòng `Feature = 2` (KM) và `4` (ghi chú) tính 0 vào Gross.

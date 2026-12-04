@@ -38,11 +38,11 @@ export const DOCUMENT_TYPES = [
 ] as const;
 
 export const SPECIAL_INVOICE_TYPES = [
-  { value: "0", label: "Không thuộc nhóm hàng hóa đặc trưng" },
-  { value: "1", label: "Mua bán xe" },
-  { value: "2", label: "Dịch vụ vận chuyển" },
-  { value: "3", label: "Vận chuyển trên nền tảng số TMĐT" },
-  { value: "4", label: "Hàng hóa phải đăng ký quyền sử dụng / sở hữu" },
+  { value: "0", label: "Dải hóa đơn thông thường" },
+  { value: "1", label: "Dải hóa đơn mua bán xe" },
+  { value: "2", label: "Dải hóa đơn dịch vụ vận chuyển" },
+  { value: "3", label: "Dải hóa đơn vận chuyển trên nền tảng số TMĐT" },
+  { value: "4", label: "Dải hóa đơn hàng hóa phải đăng ký quyền sử dụng / sở hữu" },
 ] as const;
 
 export function stripDocumentType(strip: Pick<InvoiceStrip, "pattern">): SetupDocumentType {

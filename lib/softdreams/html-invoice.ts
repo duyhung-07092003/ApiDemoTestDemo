@@ -1,6 +1,8 @@
 import { calculateInvoice, calculateProduct, type InvoiceInput } from "./invoice";
 import { effectiveVatProduct } from "./vat-form";
 import { isFinancialLeaseInvoice } from "./multi-vat";
+import { invoiceGrossFields } from "./invoice-gross";
+import { requiresListAttachment } from "./list-attachment";
 import { vat8SnapshotWarning } from "./vat8-snapshot";
 import { invoiceIssues, type InvoiceIssue } from "./validate";
 
@@ -38,6 +40,12 @@ export function toHtmlVatInvoice(value: InvoiceInput, mode: InvoiceVatMode = "si
   result.profile = "tt78";
   result.convert = 0;
   result.specialInvoice = value.specialInvoice;
+  if (value.specialInvoice === "0") {
+    result.provinceCode = "";
+    result.provinceName = "";
+    result.communeCode = "";
+    result.communeName = "";
+  }
   if (mode === "multi" && !value.sendDefaultVatRate) { result.vatRate = 0; result.vatRateOther = ""; }
   if (mode === "multi" && isFinancialLeaseInvoice(value)) result.vatRate = -5;
   result.totalOverride = String(totals.total);
@@ -84,7 +92,8 @@ export function buildHtmlInvoiceBatch(invoices: InvoiceInput[], modes: InvoiceVa
       ...(product.extra ? [tag("Extra", compactJson(product.extra), 5)] : []), "        </Product>",
     ].join("\n")), "      </Products>",
     tag("Total", value.totalOverride), tag("VATAmount", value.vatAmountOverride), ...(mode === "single" || value.sendDefaultVatRate || isFinancialLeaseInvoice(value) ? [tag("VATRate", isFinancialLeaseInvoice(value) ? -5 : value.vatRate), ...(value.vatRate === -3 ? [tag("VATRateOther", value.vatRateOther)] : [])] : []), tag("Amount", value.amountOverride), tag("AmountInWords", value.amountInWords),
-    ...optional("ListAttachNum", value.listAttachNum), ...optional("ListAttachDate", value.listAttachDate.split("-").reverse().join("/")),
+    ...invoiceGrossFields(value, mode).map(([name, amount]) => tag(name, amount)),
+    ...(requiresListAttachment(value) ? [tag("ListAttachNum", value.listAttachNum), tag("ListAttachDate", value.listAttachDate ? value.listAttachDate.split("-").reverse().join("/") : "")] : []),
     ...optional("LocationCode", value.locationCode), ...optional("LocationName", value.locationName), ...optional("LocationAddress", value.locationAddress),
     ...optional("StoreCode", value.storeCode), ...optional("StoreName", value.storeName), ...optional("TaxAuthorityCode", value.taxAuthorityCode),
     ...(value.extra ? [tag("Extra", compactJson(value.extra))] : []),

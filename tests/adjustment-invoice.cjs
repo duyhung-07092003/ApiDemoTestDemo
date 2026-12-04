@@ -16,10 +16,15 @@ const { buildAdjustmentBody, adjustmentIssues } = load("lib/softdreams/adjustmen
 const invoice = { ...structuredClone(initialInvoice), date: "2026-12-03", ikey: "AUTO_ADJ_0001", pattern: "1C26TAA" };
 const options = { ...structuredClone(initialReplacement), originalIkey: "AUTO_ORIG_0001" };
 assert.equal(adjustmentIssues(invoice, "single", options).length, 0);
+assert.ok(adjustmentIssues({ ...invoice, date: "" }, "single", options).some(issue => issue.field === "date"));
+assert.ok(adjustmentIssues({ ...invoice, products: [{ ...invoice.products[0], feature: "" }] }, "single", options).some(issue => issue.field === "products[0].feature"));
 let body = buildAdjustmentBody(invoice, "single", options);
 assert.equal(body.Ikey, "AUTO_ORIG_0001");
 assert.match(body.XmlData, /^<AdjustInv>/); assert.match(body.XmlData, /<Type>2<\/Type>/);
 assert.match(body.XmlData, /<Ikey>AUTO_ADJ_0001<\/Ikey>/);
+const staleStoreXml = buildAdjustmentBody({ ...invoice, storeCode: "OLD-STORE", storeName: "Old store" }, "single", options).XmlData;
+assert.ok(!staleStoreXml.includes("<StoreCode>"));
+assert.ok(!staleStoreXml.includes("<StoreName>"));
 assert.ok(!Object.hasOwn(body, "OriginalIkey")); assert.ok(!Object.hasOwn(body, "AdjustReason"));
 invoice.amountOverride = "-100";
 assert.match(buildAdjustmentBody(invoice, "single", options).XmlData, /<Type>3<\/Type>/);

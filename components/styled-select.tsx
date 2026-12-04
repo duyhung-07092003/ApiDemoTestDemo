@@ -33,7 +33,7 @@ export function StyledSelect({ value, options, onChange, disabled, className = "
     <Select.Portal>
       <Select.Positioner className="styled-select-positioner" sideOffset={6} alignItemWithTrigger={false}>
         <Select.Popup className={`styled-select-popup ${popupClassName}`}>
-          {searchable && <div className="styled-select-search"><Search size={15} aria-hidden="true" /><input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => {
+          {searchable && <div className="styled-select-search"><Search size={15} aria-hidden="true" /><input ref={node => { if (node && document.activeElement !== node) node.focus({ preventScroll: true }); }} value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => {
             event.stopPropagation();
             if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
             event.preventDefault();

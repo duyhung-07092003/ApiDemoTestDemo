@@ -3,9 +3,10 @@
 Nguồn: nghiệp vụ người dùng cung cấp ngày 02/12/2026; đối chiếu `XMLValidate/C78/ReplaceVATInvoice.xsd`, `ValidateUtils.CheckValidateRelatedInvoice`, `ApplicableType` và `AdjustReplaceReasonCodeResolver` trong easyinvoice-admin.
 
 - POST `/api/business/replaceInvoice`, mỗi request một hóa đơn. XML chỉ có gốc `ReplaceInv`.
-- JSON `Ikey` là hóa đơn gốc; XML `Ikey` là hóa đơn mới. Gốc ngoài hệ thống dùng `RelatedInvoice` thay cho JSON Ikey.
+- Form chọn loại dải, Pattern/ký hiệu và mẫu thuế trước khi mở phần nhập liệu, cùng luồng chọn với importInvoice. Pattern/ký hiệu đã chọn được dùng cho hóa đơn thay thế mới.
+- JSON `Ikey` là hóa đơn gốc; XML `Ikey` là hóa đơn mới. Form thay thế chỉ nhập Ikey gốc, không hiển thị nhánh `RelatedInvoice`.
 - Hai chế độ thuế dùng serializer/validator chung của hóa đơn. Không mang điều kiện kiểm chiết khấu/bảng kê của importInvoice sang luồng thay thế khi nghiệp vụ chưa xác nhận điều kiện đó.
-- Mã lý do 4/13/14 đã được xác nhận; 1/2/3/9/10/12 không được nhận. Bỏ mã hoặc 0 theo nhánh chuyển đổi/default của nguồn; sandbox cảnh báo thay vì tự chọn cấu hình công ty.
+- Danh mục nguồn `AdjustReplaceReasonCode` có mã 1–14 do người dùng cung cấp. Form chỉ cho chọn 4/5/6/7/8/11/13/14; các mã 1/2/3/9/10/12 chưa được tiếp nhận nên bị ẩn và bị trình kiểm tra từ chối. Bỏ mã hoặc dùng 0 vẫn cảnh báo vì phụ thuộc cấu hình mặc định trên server.
 - `CreateDocument` bật mới gửi được `DeleteIkey`. Attachment chỉ nhận chuỗi người dùng nhập, không tự đoán định dạng tệp.
 - InvNo phải nguyên dương, có cảnh báo InsertToStrip/412. Khi biết ngày/số gốc và có InvNo, kiểm số/ngày mới không nhỏ hơn số/ngày gốc. Không suy quy tắc này cho nhánh không có InvNo.
 - Ngày gốc nội bộ `OrigDate` chỉ đối chiếu thuế 8%, không có trong body. Ngày gốc ngoài hệ thống thuộc `RelatedInvoice.ArisingDate`.

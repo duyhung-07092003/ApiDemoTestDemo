@@ -14,7 +14,7 @@ function load(file) {
 }
 const { initialInvoice } = load("lib/softdreams/invoice.ts");
 const { buildHtmlInvoiceBatch: build, toHtmlVatInvoice: normalize, htmlFormWarnings, htmlFormIssues } = load("lib/softdreams/html-invoice.ts");
-const { effectiveVatProduct, changeInvoiceVat, syncVatForm, switchVatForm } = load("lib/softdreams/vat-form.ts");
+const { effectiveVatProduct, changeInvoiceVat, syncProductTotals, syncVatForm, switchVatForm } = load("lib/softdreams/vat-form.ts");
 const { recalculateMultiVatProduct, multiVatGrossGroups } = load("lib/softdreams/multi-vat.ts");
 const { validateInvoice } = load("lib/softdreams/validate.ts");
 const fresh = () => ({ ...structuredClone(initialInvoice), pattern: "1C26TAA", date: "2026-12-01", ikey: "vat-test" });
@@ -71,6 +71,18 @@ async function main() {
     assert.equal(recalculateMultiVatProduct(line, "VND").vatAmountOverride, "17");
     assert.equal(recalculateMultiVatProduct(line, "VND", true).vatAmountOverride, "0");
   }
+  row = fresh(); row.vatRate = -6;
+  const specialA = { ...product(100, -6), vatAmountOverride: "7", amountOverride: "109" };
+  const specialB = { ...product(200, -6), vatAmountOverride: "11", amountOverride: "214" };
+  row = syncProductTotals(row, [specialA, specialB]);
+  assert.equal(row.totalOverride, "300");
+  assert.equal(row.vatAmountOverride, "18");
+  assert.equal(row.amountOverride, "323");
+  assert.equal(multiVatGrossGroups(row).find((group) => group.rate === -6).amount, 323);
+  row = syncProductTotals(row, [{ ...specialA, totalOverride: "150", amountOverride: "159" }, specialB]);
+  assert.equal(row.totalOverride, "350");
+  assert.equal(row.vatAmountOverride, "18");
+  assert.equal(row.amountOverride, "373");
   row = fresh(); row.products = [product(333, 10)];
   assert.equal(changeInvoiceVat(row, 10).vatAmountOverride, "33");
   assert.equal(changeInvoiceVat({ ...row, currency: "USD" }, 10).vatAmountOverride, "33.3");
@@ -91,9 +103,10 @@ async function main() {
   row.products[0].code = "SKU"; row.products[0].unit = "box";
   xml = build([row], ["single"]);
   assert.match(xml, /<Code>SKU<\/Code>/); assert.match(xml, /<ProdUnit>box<\/ProdUnit>/);
-  assert.ok(!xml.includes("<Gross"));
+  assert.match(xml, /<GrossValue10>/);
+  assert.match(xml, /<AmountOther>0<\/AmountOther>/); // Complete core Amount bundle.
   let calls = 0;
-  upstream = async (url, options) => { calls++; assert.equal(url, "https://tenant.example/api/publish/importInvoice"); assert.match(JSON.parse(options.body).XmlData, /<VATRate>5<\/VATRate>/); return Response.json({ Status: 2, ErrorCode: 0 }); };
+  upstream = async (url, options) => { calls++; assert.equal(url, "https://tenant.example/api/publish/importInvoice"); const sentXml = JSON.parse(options.body).XmlData; assert.match(sentXml, /<VATRate>5<\/VATRate>/); assert.match(sentXml, /<GrossValue10>20000<\/GrossValue10>/); assert.match(sentXml, /<Amount10>123<\/Amount10>/); return Response.json({ Status: 2, ErrorCode: 0 }); };
   const { POST } = load("app/api/invoice-drafts/route.ts");
   const response = await POST(new Request("http://localhost/api/invoice-drafts", { method: "POST", headers: { origin: "http://localhost", "Content-Type": "application/json" }, body: JSON.stringify({ form: "html-vat", invoices: [normalize(row, "single")], modes: ["single"] }) }));
   assert.equal(response.status, 200); assert.equal(calls, 1); assert.equal((await response.json()).ok, true);

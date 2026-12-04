@@ -1,4 +1,4 @@
-import { calculateProduct, VAT_RATES, type InvoiceInput } from "./invoice";
+import { calculateProduct, calculateInvoice, VAT_RATES, type InvoiceInput } from "./invoice";
 
 export type InvoiceProduct = InvoiceInput["products"][number];
 
@@ -41,8 +41,18 @@ export function syncMultiVatInvoice(value: InvoiceInput, products = value.produc
 
 const GROSS_LABELS = new Map<number, string>(VAT_RATES.map(([rate, label]) => [rate, label]));
 
-export function multiVatGrossGroups(value: InvoiceInput) {
+export function multiVatGrossGroups(value: InvoiceInput, mode: "single" | "multi" = "multi") {
+  const invoiceTotals = calculateInvoice(value);
   return VAT_RATES.map(([rate]) => {
+    if (mode === "single") {
+      const active = value.vatRate === rate;
+      return { rate, label: GROSS_LABELS.get(rate) ?? String(rate), active,
+        count: active ? value.products.length : 0,
+        otherRates: active && rate === -3 && value.vatRateOther ? [value.vatRateOther] : [],
+        total: active ? invoiceTotals.total : 0,
+        vat: active && rate !== 0 ? invoiceTotals.vat : 0,
+        amount: active ? invoiceTotals.amount : 0 };
+    }
     const products = value.products.filter((product) => {
       const amount = calculateProduct(product, value.currency).amount;
       const feature = product.feature || (amount < 0 ? "3" : amount === 0 ? "4" : "1");
@@ -54,8 +64,11 @@ export function multiVatGrossGroups(value: InvoiceInput) {
       return { total: sum.total + signed(amounts.total), vat: sum.vat + signed(amounts.vatAmount), amount: sum.amount + signed(amounts.amount) };
     }, { total: 0, vat: 0, amount: 0 });
     const otherRates = rate === -3 ? [...new Set(products.map((product) => product.vatRateOther).filter(Boolean))] : [];
-    return { rate, label: GROSS_LABELS.get(rate) ?? String(rate), count: products.length, otherRates,
-      total: roundInvoiceMoney(sums.total, value.currency), vat: roundInvoiceMoney(sums.vat, value.currency), amount: roundInvoiceMoney(sums.amount, value.currency) };
+    // Explicit XML bundles retain decimal(21,6) precision, rather than applying
+    // the server's currency rounding for groups it computes itself.
+    const decimal = (amount: number) => Number(amount.toFixed(6));
+    return { rate, label: GROSS_LABELS.get(rate) ?? String(rate), active: value.products.some(product => product.vat === rate), count: products.length, otherRates,
+      total: decimal(sums.total), vat: decimal(sums.vat), amount: decimal(sums.amount) };
   });
 }
 

@@ -8,9 +8,9 @@ import { toHtmlVatInvoice } from "@/lib/softdreams/html-invoice";
 import { multiVatGrossGroups } from "@/lib/softdreams/multi-vat";
 import type { RegisteredTemplate } from "@/lib/softdreams/invoice-strips";
 
-export function InvoiceLivePreview({ value, mode, index, template, loading }: {
+export function InvoiceLivePreview({ value, mode, index, template, loading, issuing = false }: {
   value: InvoiceInput; mode: "single" | "multi"; index: number;
-  template?: RegisteredTemplate | null; loading: boolean;
+  template?: RegisteredTemplate | null; loading: boolean; issuing?: boolean;
 }) {
   const preview = useMemo(() => {
     if (typeof DOMParser === "undefined" || !template?.XmlData || !template.XsltData) return null;
@@ -50,7 +50,7 @@ export function InvoiceLivePreview({ value, mode, index, template, loading }: {
     const groups = payment?.querySelector("THTTLTSuat");
     if (groups) {
       groups.replaceChildren();
-      multiVatGrossGroups(normalized).filter(group => group.count).forEach(group => {
+      multiVatGrossGroups(normalized, mode).filter(group => group.active).forEach(group => {
         const row = xml.createElement("LTSuat");
         set(row, "TSuat", group.rate >= 0 ? `${group.rate}%` : group.rate === -1 ? "KCT" : group.rate === -2 ? "KKKNT" : "KHAC");
         set(row, "ThTien", group.total); set(row, "TThue", group.vat);
@@ -63,5 +63,5 @@ export function InvoiceLivePreview({ value, mode, index, template, loading }: {
   }, [template, value, mode]);
   if (loading) return <p className="template-preview-loading">Đang tải mẫu in của dải…</p>;
   if (preview) return <InvoiceTemplatePreview embedded template={preview} pattern={value.pattern} onClose={() => {}} />;
-  return <><p className="template-preview-loading">Chưa có mẫu in phù hợp để dựng từ API. Dưới đây là bản đối chiếu dữ liệu đang nhập.</p><InvoiceDocumentPreview value={value} mode={mode} index={index} /></>;
+  return <><p className="template-preview-loading">Chưa có mẫu in phù hợp để dựng từ API. Dưới đây là bản đối chiếu dữ liệu đang nhập.</p><InvoiceDocumentPreview value={value} mode={mode} index={index} issuing={issuing} /></>;
 }

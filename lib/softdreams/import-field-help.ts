@@ -82,7 +82,7 @@ export const IMPORT_FIELD_HELP: Record<string, { web: string; rule: string; erro
   },
   "AmountInWords": {
     "web": "Số tiền viết bằng chữ",
-    "rule": "Bắt buộc, tối đa 255 ký tự. Web tự đọc từ tổng tiền, API thì bạn phải tự gửi. Đọc theo Amount, ví dụ 110000 → \"Một trăm mười nghìn đồng chẵn\". Bấm nút Điền theo Amount để sandbox đọc giúp.",
+    "rule": "Bắt buộc, tối đa 255 ký tự. Web tự đọc từ tổng tiền, API thì bạn phải tự gửi. Đọc theo Amount, ví dụ 110000 → \"Một trăm mười nghìn đồng\". Bấm nút Điền theo Amount để sandbox đọc giúp.",
     "error": "Để trống bị từ chối. Chữ không khớp Amount: hệ thống không chặn nhưng hóa đơn sai thông tin khi phát hành."
   },
   "ListAttachNum": {

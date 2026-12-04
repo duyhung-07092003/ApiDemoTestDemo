@@ -25,7 +25,12 @@ export function buildAdjustmentBody(value: InvoiceInput, mode: InvoiceVatMode, o
 }
 
 export function adjustmentIssues(value: InvoiceInput, mode: InvoiceVatMode, options: AdjustmentOptions) {
-  return replacementIssues(value, mode, options);
+  const issues = replacementIssues(value, mode, options);
+  if (!value.date.trim()) issues.push({ field: "date", message: "ArisingDate bắt buộc trong form điều chỉnh." });
+  value.products.forEach((product, index) => {
+    if (!product.feature) issues.push({ field: `products[${index}].feature`, message: `Feature của sản phẩm ${index + 1} bắt buộc trong form điều chỉnh.` });
+  });
+  return issues;
 }
 
 export function adjustmentWarnings(value: InvoiceInput, mode: InvoiceVatMode, options: AdjustmentOptions) {

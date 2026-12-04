@@ -4,5 +4,6 @@ export const SOFTDREAMS_APIS = {
   "import-and-issue": { path: "/api/publish/importAndIssueInvoice", method: "POST" },
   "replace-invoice": { path: "/api/business/replaceInvoice", method: "POST" },
   "adjust-invoice": { path: "/api/business/adjustInvoice", method: "POST" },
+  "cancel-invoice": { path: "/api/business/cancelInvoice", method: "POST" },
 } as const;
 

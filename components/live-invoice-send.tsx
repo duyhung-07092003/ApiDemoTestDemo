@@ -1,17 +1,20 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Play } from "lucide-react";
 import { ResponsePanel } from "./response-panel";
+import { softdreamsApiUrl } from "@/lib/softdreams/request-preview";
+import { cancelInvoiceOutcome } from "@/lib/softdreams/cancel-invoice";
 
 type Result = { status: number; statusText: string; duration: number; size: number; headers: Record<string, string>; body: string; ok: boolean };
 
-export function LiveInvoiceSend({ action, payload, issueCount, label }: { action: "import-and-issue" | "replace-invoice" | "adjust-invoice"; payload: object; issueCount: number; label: string }) {
+export function LiveInvoiceSend({ action, domain, payload, issueCount, label, children }: { action: "invoice" | "import-and-issue" | "replace-invoice" | "adjust-invoice" | "cancel-invoice"; domain: string; payload: object; issueCount: number; label: string; children: ReactNode }) {
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const pending = useRef(false);
   const response = useRef<HTMLElement>(null);
+  const cancelOutcome = action === "cancel-invoice" && result?.ok ? cancelInvoiceOutcome(result.body) : null;
   const scroll = () => requestAnimationFrame(() => response.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   async function send() {
     if (pending.current || issueCount) return;
@@ -33,9 +36,22 @@ export function LiveInvoiceSend({ action, payload, issueCount, label }: { action
       scroll();
     }
   }
-  return <section className="response-card live-signing-panel" ref={response}>
-    <div className="response-top"><div className="card-title"><div><h2>Gửi request</h2><p>Authentication được tạo trên server từ cấu hình môi trường. Phản hồi bên dưới là kết quả thật từ API.</p></div></div></div>
-    <div className="live-signing-controls"><button type="button" className="send-button" disabled={loading || issueCount > 0} onClick={send}><Play size={14} fill="currentColor" />{loading ? "Đang gửi…" : label}</button>{issueCount > 0 && <span role="status">Còn {issueCount} lỗi cần sửa trước khi gửi.</span>}</div>
-    <div className="live-signing-response" aria-live="polite"><div className="live-signing-status">{result ? <><strong className={result.ok ? "success" : "failed"}>HTTP {result.status} · {result.ok ? "Thành công" : "API báo lỗi"}</strong><span>{result.duration} ms · {result.size} bytes</span></> : null}</div><ResponsePanel result={result} error={error} loading={loading} /></div>
-  </section>;
+  return <>
+    <div className="compact-send-bar live-send-bar">
+      <div className="compact-endpoint-info">
+        <span className="method-badge-sm post">POST</span>
+        <div className="live-send-meta">
+          <code className="compact-url" title={softdreamsApiUrl(domain, action)}>{softdreamsApiUrl(domain, action)}</code>
+          {issueCount > 0 && <span role="status" className="live-send-issues">Còn {issueCount} lỗi cần sửa trước khi gửi.</span>}
+        </div>
+      </div>
+      <button type="button" className={`send-button compact-send-btn${loading ? " is-loading" : ""}`} disabled={loading || issueCount > 0} onClick={send}><Play size={14} fill="currentColor" />{loading ? "Đang gửi…" : label}</button>
+    </div>
+    {children}
+    <section className="response-card live-signing-panel" ref={response}>
+      <div className="response-top"><div className="card-title"><div><h2>Response</h2><p>Phản hồi thật từ API sẽ hiển thị bên dưới.</p></div></div></div>
+      {cancelOutcome && <div className={`cancel-outcome ${cancelOutcome}`} role="status">{cancelOutcome === "cancelled" ? "Hủy thẳng: hóa đơn gốc đã được hủy; response không có Data." : cancelOutcome === "replaced" ? "Tự chuyển thành thay thế: hóa đơn gốc bị thay thế. Xem Ikey và số hóa đơn mới trong Data.KeyInvoiceNo." : "API trả thành công; kiểm tra nội dung response để xác định kết quả xử lý."}</div>}
+      <div className="live-signing-response" aria-live="polite"><div className="live-signing-status">{result ? <><strong className={result.ok ? "success" : "failed"}>HTTP {result.status} · {result.ok ? "Thành công" : "API báo lỗi"}</strong><span>{result.duration} ms · {result.size} bytes</span></> : null}</div><ResponsePanel result={result} error={error} loading={loading} /></div>
+    </section>
+  </>;
 }

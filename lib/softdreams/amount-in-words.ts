@@ -11,13 +11,13 @@ function readGroup(value: number, full: boolean) {
 }
 export function amountInWordsVnd(value: number): string {
   if (!Number.isSafeInteger(value)) throw new Error("Đọc số VND cần số nguyên trong giới hạn an toàn. Hãy nhập chữ trực tiếp nếu có phần thập phân.");
-  if (!value) return "Không đồng chẵn";
+  if (!value) return "Không đồng";
   const groups: number[] = [];
   let remaining = Math.abs(value);
   while (remaining) { groups.push(remaining % 1000); remaining = Math.floor(remaining / 1000); }
   const units = ["", "nghìn", "triệu", "tỷ", "nghìn tỷ", "triệu tỷ"];
   const words: string[] = [];
   for (let i = groups.length - 1; i >= 0; i--) if (groups[i]) words.push(readGroup(groups[i], i < groups.length - 1 && groups[i] < 100), units[i]);
-  const result = `${value < 0 ? "âm " : ""}${words.filter(Boolean).join(" ")} đồng chẵn`;
+  const result = `${value < 0 ? "âm " : ""}${words.filter(Boolean).join(" ")} đồng`;
   return result[0].toUpperCase() + result.slice(1);
 }

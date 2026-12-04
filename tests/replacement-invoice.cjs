@@ -12,6 +12,8 @@ function load(file) {
 }
 const { initialInvoice } = load("lib/softdreams/invoice.ts");
 const { initialReplacement, buildReplacementBody, replacementIssues, replacementWarnings, replacementSample, replacementDateIssues } = load("lib/softdreams/replacement-invoice.ts");
+const { invoiceRequestView } = load("lib/softdreams/invoice-request-view.ts");
+const { ADJUST_REPLACE_REASONS, AVAILABLE_ADJUST_REPLACE_REASONS } = load("lib/softdreams/adjust-replace-reasons.ts");
 const fresh = () => ({ invoice: { ...structuredClone(initialInvoice), date: "2026-12-02", ikey: "AUTO_REP_0001", pattern: "1C26TAA" }, options: { ...structuredClone(initialReplacement), originalIkey: "AUTO_ORIG_0001" } });
 let { invoice, options } = fresh();
 assert.equal(replacementIssues(invoice, "single", options).length, 0);
@@ -20,6 +22,15 @@ assert.equal(body.Ikey, "AUTO_ORIG_0001");
 assert.match(body.XmlData, /^<ReplaceInv>/); assert.match(body.XmlData, /<Ikey>AUTO_REP_0001<\/Ikey>/);
 assert.ok(!body.XmlData.includes("<Invoices>")); assert.ok(!body.XmlData.includes("<Inv>"));
 assert.match(body.XmlData, /<AdjustReplaceReasonCode>13<\/AdjustReplaceReasonCode>/);
+assert.ok(!body.XmlData.includes("<ProcessInvNote>"));
+assert.ok(!invoiceRequestView(body.XmlData, [invoice], ["single"]).includes("<ProcessInvNote>"));
+assert.ok(!Object.hasOwn(body, "Attachment"));
+assert.ok(!Object.hasOwn(body, "CreateDocument"));
+const staleStore = { ...invoice, storeCode: "OLD-STORE", storeName: "Old store" };
+for (const xml of [buildReplacementBody(staleStore, "single", options).XmlData, invoiceRequestView(body.XmlData, [invoice], ["single"])]) {
+  assert.ok(!xml.includes("<StoreCode>"));
+  assert.ok(!xml.includes("<StoreName>"));
+}
 options.originalDate = "2026-11-01";
 options.deleteIkey = true;
 body = buildReplacementBody(invoice, "single", options);
@@ -33,11 +44,14 @@ assert.ok(!Object.hasOwn(replacementSample(invoice, options).Data, "KeyDocumentS
 options.invNo = "abc"; assert.ok(replacementIssues(invoice, "single", options).some(issue => issue.field === "invNo"));
 options.invNo = "15"; assert.match(buildReplacementBody(invoice, "single", options).XmlData, /<InvNo>15<\/InvNo>/);
 assert.ok(replacementWarnings(invoice, "single", options).some(issue => issue.message.includes("412")));
-for (const reason of ["1", "2", "3", "9", "10", "12", "999", "abc"]) {
+for (const reason of ["1", "2", "3", "9", "10", "12", "15", "41", "42", "43", "44", "45", "46", "999", "abc"]) {
   options.reasonCode = reason; assert.ok(replacementIssues(invoice, "single", options).some(issue => issue.field === "reasonCode"));
 }
-for (const reason of ["", "0", "4", "13", "14"]) {
+assert.equal(ADJUST_REPLACE_REASONS.length, 14);
+assert.equal(AVAILABLE_ADJUST_REPLACE_REASONS.length, 8);
+for (const reason of ["", "0", ...AVAILABLE_ADJUST_REPLACE_REASONS.map(row => row.code)]) {
   options.reasonCode = reason; assert.ok(!replacementIssues(invoice, "single", options).some(issue => issue.field === "reasonCode"));
+  if (reason && reason !== "0") assert.match(buildReplacementBody(invoice, "single", options).XmlData, new RegExp(`<AdjustReplaceReasonCode>${reason}</AdjustReplaceReasonCode>`));
 }
 options.originalIkey = ""; assert.ok(replacementIssues(invoice, "single", options).some(issue => issue.field === "originalIkey"));
 options.originalIkey = invoice.ikey; assert.ok(replacementIssues(invoice, "single", options).some(issue => issue.field === "ikey"));

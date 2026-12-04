@@ -5,25 +5,12 @@ import './sandbox-theme.css'
 import './import-form.css'
 
 export const metadata: Metadata = {
-  title: 'RequestLab — API Request Sandbox',
+  title: 'EasyInvoice — API Request Sandbox',
   description: 'Không gian sandbox để cấu hình endpoint, gửi API request và kiểm tra response.',
   generator: 'v0.app',
   icons: {
-    icon: [
-      {
-        url: '/icon-light-32x32.png',
-        media: '(prefers-color-scheme: light)',
-      },
-      {
-        url: '/icon-dark-32x32.png',
-        media: '(prefers-color-scheme: dark)',
-      },
-      {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
-      },
-    ],
-    apple: '/apple-icon.png',
+    icon: '/logo-small.jpg',
+    apple: '/logo-small.jpg',
   },
 }
 

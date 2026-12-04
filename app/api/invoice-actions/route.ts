@@ -7,6 +7,8 @@ import { issueBody, issueInvoiceIssues, type IssueInvoice, type VatMode } from "
 import { buildReplacementBody, initialReplacement, replacementIssues, type ReplacementOptions } from "@/lib/softdreams/replacement-invoice";
 import { initialInvoice, type InvoiceInput } from "@/lib/softdreams/invoice";
 import { buildAdjustmentBody, adjustmentIssues } from "@/lib/softdreams/adjustment-invoice";
+import { buildHtmlInvoiceBatch, htmlFormIssues } from "@/lib/softdreams/html-invoice";
+import { buildCancelInvoiceBody, cancelInvoiceIssues } from "@/lib/softdreams/cancel-invoice";
 
 export const runtime = "nodejs";
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -95,6 +97,16 @@ function prepareIssue(input: Record<string, unknown>): Record<string, unknown> {
   return issueBody(invoices, modes, input.updateCus, ikeyEmail, input.convert);
 }
 
+function prepareInvoice(input: Record<string, unknown>): Record<string, unknown> {
+  const invoice = invoiceShape(input.invoice);
+  const vatMode = mode(input.mode);
+  if (invoice.profile !== "tt78" || invoice.convert !== 0) throw new Error("Form importInvoice cần mẫu TT78 và dữ liệu Unicode.");
+  const issues = htmlFormIssues(invoice, vatMode);
+  if (issues.length) throw new Error(issues[0].message);
+  const xml = buildHtmlInvoiceBatch([invoice], [vatMode]);
+  return { XmlData: xml, ...(invoice.pattern ? { Pattern: invoice.pattern } : {}), ...(invoice.serial.trim() ? { Serial: invoice.serial } : {}) };
+}
+
 function prepareReplacement(input: Record<string, unknown>): Record<string, unknown> {
   const invoice = invoiceShape(input.invoice);
   const vatMode = mode(input.mode);
@@ -115,10 +127,22 @@ function prepareAdjustment(input: Record<string, unknown>): Record<string, unkno
   return buildAdjustmentBody(invoice, vatMode, options);
 }
 
+function prepareCancel(input: Record<string, unknown>): Record<string, unknown> {
+  const value = {
+    ikey: string(input.ikey ?? "", "Ikey", 200),
+    pattern: string(input.pattern ?? "", "Pattern", 100),
+  };
+  const issues = cancelInvoiceIssues(value);
+  if (issues.length) throw new Error(issues[0].message);
+  return buildCancelInvoiceBody(value);
+}
+
 const actionPreparers = {
+  "invoice": prepareInvoice,
   "import-and-issue": prepareIssue,
   "replace-invoice": prepareReplacement,
   "adjust-invoice": prepareAdjustment,
+  "cancel-invoice": prepareCancel,
 } satisfies Partial<Record<keyof typeof SOFTDREAMS_APIS, (input: Record<string, unknown>) => Record<string, unknown>>>;
 type Action = keyof typeof actionPreparers;
 
@@ -148,7 +172,10 @@ export async function POST(request: Request) {
     const response = await fetch(softdreamsEndpoint(action), { method: "POST", headers, body: JSON.stringify(payload), cache: "no-store", redirect: "error", signal: controller.signal });
     const body = await readLimited(response.body);
     let businessOk = false;
-    try { const parsed = JSON.parse(body); businessOk = Number(parsed.Status) === 2 && Number(parsed.ErrorCode) === 0; }
+    try {
+      const parsed = JSON.parse(body);
+      businessOk = Number(parsed.Status) === 2 && ((action === "cancel-invoice" && parsed.ErrorCode == null) || Number(parsed.ErrorCode) === 0);
+    }
     catch { /* Preserve non-JSON upstream errors. */ }
     const safeHeaders: Record<string, string> = {};
     for (const name of ["content-type", "date", "retry-after"]) {
